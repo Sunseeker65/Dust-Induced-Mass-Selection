@@ -113,8 +113,7 @@ theorem dustW_eval (c D K lam x : ℝ) :
 
 theorem dustA_eval (D K lam x : ℝ) :
     (dustA D K lam).eval x = D/2 - K*x - 2*lam*x^3 := by
-  simp [dustA, Polynomial.eval_mul, Polynomial.eval_pow]
-  <;> ring
+  (simp [dustA, Polynomial.eval_mul, Polynomial.eval_pow]; ring)
 
 theorem dust_orbit_deriv {a v : ℝ → ℝ} {c D K lam : ℝ}
     (da : ∀ t, HasDerivAt a (v t) t)
@@ -258,3 +257,92 @@ end FHTMS03
 #print axioms FHTMS03.resonance_coefficient_10
 #print axioms FHTMS03.resonance_coefficient_11
 #print axioms FHTMS03.resonance_coefficient_12
+
+namespace FHTMS04
+
+open FHTMS03
+
+/-- The leading even coefficient is uniquely forced by the triangular recursion. -/
+theorem even_recursion_unique (n : ℕ) (e : ℕ → ℝ)
+    (h0 : e 0 = 1)
+    (hs : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j) :
+    ∀ j, j ≤ n → e j = evenLead n j := by
+  intro j
+  induction j with
+  | zero => intro _; simpa [evenLead] using h0
+  | succ j ih =>
+    intro hj
+    rw [evenLead]
+    have hd := den_pos n (2*(j+1)) (by omega) (by omega)
+    apply (eq_div_iff (ne_of_gt hd)).2
+    rw [mul_comm, hs j (by omega), ih (by omega)]
+
+/-- The odd leading coefficient is forced by the first odd potential term.
+The hypotheses describe the leading coefficient recursion, not its analytic derivation. -/
+theorem odd_recursion_unique (n : ℕ) (v : ℝ) (e o : ℕ → ℝ)
+    (he : ∀ j, j ≤ n → e j = evenLead n j)
+    (h0 : o 0 = 0)
+    (hs : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) = o j + v * e j) :
+    ∀ j, j < n → o j = v * oddLead n j := by
+  intro j
+  induction j with
+  | zero => intro _; simp [oddLead, h0]
+  | succ j ih =>
+    intro hj
+    rw [oddLead]
+    have hd := den_pos n (2*(j+1)+1) (by omega) (by omega)
+    rw [mul_div_assoc]
+    apply (eq_div_iff (ne_of_gt hd)).2
+    rw [ mul_comm (o (j+1)), hs j (by omega), ih (by omega), he j (by omega)]
+    ring
+
+/-- A zero resonant leading coefficient forces the first odd potential coefficient to vanish. -/
+theorem resonance_forces_odd_zero (n : ℕ) (hn : 0 < n) (v : ℝ)
+    (e o : ℕ → ℝ) (he : ∀ j, j ≤ n → e j = evenLead n j)
+    (ho : ∀ j, j < n → o j = v * oddLead n j)
+    (hr : o (n-1) + v * e (n-1) = 0) : v = 0 := by
+  rw [ho _ (by omega), he _ (by omega), ← mul_add] at hr
+  exact (mul_eq_zero.mp hr).resolve_right (ne_of_gt (resonanceLead_pos n hn))
+
+/-- The local indicial condition, when supplied by a meromorphic spectral theorem,
+forces the positive mass ratio to equal the nonnegative integer pole index. -/
+theorem indicial_integer (r : ℝ) (l : ℕ) (hr : 0 < r)
+    (h : r*(r+1) = (l : ℝ)*((l : ℝ)+1)) : r = l := by
+  have hl : 0 ≤ (l : ℝ) := by positivity
+  have hp : (r-(l : ℝ))*(r+(l : ℝ)+1) = 0 := by nlinarith [h]
+  have hn : r+(l : ℝ)+1 ≠ 0 := by linarith
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hp).resolve_right hn)
+
+/-- Local selection from the indicial and odd Laurent conditions.
+Both spectral conditions remain explicit hypotheses. -/
+theorem local_selection (r D : ℝ) (l : ℕ) (hr : 0 < r) (hD : D ≠ 0)
+    (hi : r*(r+1) = (l : ℝ)*((l : ℝ)+1))
+    (ho : D*r*(r-1)/4 = 0) : r = 1 ∧ l = 1 := by
+  have h := FHTMS02.mass_ratio_selection D r hD hr ho
+  have hl := indicial_integer r l hr hi
+  refine ⟨h, ?_⟩
+  have hc : (l : ℝ) = 1 := hl.symm.trans h
+  exact_mod_cast hc
+
+/-- The selected positive ratio is equivalent to the squared mass relation. -/
+theorem positive_mass_from_ratio (m s : ℝ) (hs : 0 < s) (h : m/s = 1) : m = s := by
+  have hh := (div_eq_iff (ne_of_gt hs)).mp h
+  simpa using hh
+
+/-- The cubic Bloch vector has constant squared norm along its differential flow. -/
+theorem bloch_norm_deriv {P Q R : ℝ → ℝ} (M k t : ℝ)
+    (hp : HasDerivAt P (-2*k*Q t) t)
+    (hq : HasDerivAt Q (2*k*P t-2*M*R t) t)
+    (hr : HasDerivAt R (2*M*Q t) t) :
+    HasDerivAt (fun u => P u^2+Q u^2+R u^2) 0 t := by
+  exact (((hp.pow 2).add (hq.pow 2)).add (hr.pow 2)).congr_deriv (by ring)
+
+end FHTMS04
+
+#print axioms FHTMS04.even_recursion_unique
+#print axioms FHTMS04.odd_recursion_unique
+#print axioms FHTMS04.resonance_forces_odd_zero
+#print axioms FHTMS04.indicial_integer
+#print axioms FHTMS04.local_selection
+#print axioms FHTMS04.positive_mass_from_ratio
+#print axioms FHTMS04.bloch_norm_deriv
