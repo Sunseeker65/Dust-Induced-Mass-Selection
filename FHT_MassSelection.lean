@@ -94,3 +94,167 @@ end FHTMS02
 #print axioms FHTMS02.laurent_fourth_zero
 #print axioms FHTMS02.odd_coefficient_nonzero
 #print axioms FHTMS02.mass_ratio_selection
+
+namespace FHTMS03
+
+open Polynomial (X C)
+open FHTN109LemniscateBridge (Pr orbEv orbD orbMul orbEv_deriv orbEv_mul)
+
+/-- Dust-deformed orbit polynomial, using the existing FHT orbit algebra. -/
+noncomputable def dustW (c D K lam : ℝ) : Polynomial ℝ :=
+  C c + C D * X - C K * X^2 - C lam * X^4
+
+noncomputable def dustA (D K lam : ℝ) : Polynomial ℝ :=
+  C (D/2) - C K * X - C lam * X^3 - C lam * X^3
+
+theorem dustW_eval (c D K lam x : ℝ) :
+    (dustW c D K lam).eval x = c + D*x - K*x^2 - lam*x^4 := by
+  simp [dustW, Polynomial.eval_mul, Polynomial.eval_pow]
+
+theorem dustA_eval (D K lam x : ℝ) :
+    (dustA D K lam).eval x = D/2 - K*x - 2*lam*x^3 := by
+  simp [dustA, Polynomial.eval_mul, Polynomial.eval_pow]
+  <;> ring
+
+theorem dust_orbit_deriv {a v : ℝ → ℝ} {c D K lam : ℝ}
+    (da : ∀ t, HasDerivAt a (v t) t)
+    (dv : ∀ t, HasDerivAt v (D/2-K*a t-2*lam*a t^3) t)
+    (fr : ∀ t, v t^2 = c+D*a t-K*a t^2-lam*a t^4)
+    (g : Pr) (t : ℝ) :
+    HasDerivAt (orbEv a v g) (orbEv a v (orbD (dustW c D K lam) (dustA D K lam) g) t) t := by
+  apply orbEv_deriv da
+  · intro s
+    rw [dustA_eval]
+    exact dv s
+  · intro s
+    rw [dustW_eval]
+    exact fr s
+
+theorem dust_orbit_mul {a v : ℝ → ℝ} {c D K lam : ℝ}
+    (fr : ∀ t, v t^2 = c+D*a t-K*a t^2-lam*a t^4)
+    (g h : Pr) (t : ℝ) :
+    orbEv a v (orbMul (dustW c D K lam) g h) t = orbEv a v g t * orbEv a v h t := by
+  apply orbEv_mul
+  intro s
+  rw [dustW_eval]
+  exact fr s
+
+/-- Frobenius denominator before the resonant index. -/
+def den (n j : ℕ) : ℝ := (j : ℝ) * (2*(n : ℝ)+1-j)
+
+theorem den_pos (n j : ℕ) (hj : 0 < j) (hjn : j ≤ 2*n) : 0 < den n j := by
+  unfold den
+  have h1 : (0 : ℝ) < j := by exact_mod_cast hj
+  have h2 : (j : ℝ) ≤ 2*(n : ℝ) := by exact_mod_cast hjn
+  exact mul_pos h1 (by linarith)
+
+theorem den_resonance (n : ℕ) : den n (2*n+1) = 0 := by
+  simp [den, Nat.cast_add, Nat.cast_mul]
+
+/-- Leading even coefficients, with one factor of energy per step. -/
+noncomputable def evenLead (n : ℕ) : ℕ → ℝ
+  | 0 => 1
+  | j+1 => evenLead n j / den n (2*(j+1))
+
+theorem evenLead_pos (n j : ℕ) (hj : j ≤ n) : 0 < evenLead n j := by
+  induction j with
+  | zero => norm_num [evenLead]
+  | succ j ih =>
+    rw [evenLead]
+    exact div_pos (ih (by omega)) (den_pos n _ (by omega) (by omega))
+
+/-- Leading odd coefficients after factoring out the first odd potential coefficient.
+Index j corresponds to Frobenius order 2*j+1. -/
+noncomputable def oddLead (n : ℕ) : ℕ → ℝ
+  | 0 => 0
+  | j+1 => (oddLead n j + evenLead n j) / den n (2*(j+1)+1)
+
+theorem oddLead_nonneg (n j : ℕ) (hj : j < n) : 0 ≤ oddLead n j := by
+  induction j with
+  | zero => simp [oddLead]
+  | succ j ih =>
+    rw [oddLead]
+    exact div_nonneg (add_nonneg (ih (by omega)) (le_of_lt (evenLead_pos n j (by omega))))
+      (le_of_lt (den_pos n _ (by omega) (by omega)))
+
+/-- At resonance the last step has no denominator. -/
+noncomputable def resonanceLead (n : ℕ) : ℝ := oddLead n (n-1) + evenLead n (n-1)
+
+theorem resonanceLead_pos (n : ℕ) (hn : 0 < n) : 0 < resonanceLead n := by
+  unfold resonanceLead
+  exact add_pos_of_nonneg_of_pos (oddLead_nonneg n _ (by omega)) (evenLead_pos n _ (by omega))
+
+theorem resonance_obstruction (n : ℕ) (hn : 2 ≤ n) (D : ℝ) (hD : D ≠ 0) :
+    (-D*(n : ℝ)*((n : ℝ)-1)/4) * resonanceLead n ≠ 0 := by
+  have hn0 : (n : ℝ) ≠ 0 := by exact_mod_cast (show n ≠ 0 by omega)
+  have hn2 : (2 : ℝ) ≤ n := by exact_mod_cast hn
+  exact mul_ne_zero (div_ne_zero (mul_ne_zero (mul_ne_zero (neg_ne_zero.mpr hD) hn0)
+    (by linarith)) (by norm_num)) (ne_of_gt (resonanceLead_pos n (by omega)))
+
+theorem resonance_coefficient_2 :
+    ((2 : ℝ)*(2-1)/4)*resonanceLead 2 = (1 : ℝ)/6 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_3 :
+    ((3 : ℝ)*(3-1)/4)*resonanceLead 3 = (1 : ℝ)/25 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_4 :
+    ((4 : ℝ)*(4-1)/4)*resonanceLead 4 = (2 : ℝ)/735 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_5 :
+    ((5 : ℝ)*(5-1)/4)*resonanceLead 5 = (1 : ℝ)/11907 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_6 :
+    ((6 : ℝ)*(6-1)/4)*resonanceLead 6 = (1 : ℝ)/686070 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_7 :
+    ((7 : ℝ)*(7-1)/4)*resonanceLead 7 = (2 : ℝ)/124227675 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_8 :
+    ((8 : ℝ)*(8-1)/4)*resonanceLead 8 = (8 : ℝ)/65219529375 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_9 :
+    ((9 : ℝ)*(9-1)/4)*resonanceLead 9 = (2 : ℝ)/2931980176125 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_10 :
+    ((10 : ℝ)*(10-1)/4)*resonanceLead 10 = (1 : ℝ)/346400130626550 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_11 :
+    ((11 : ℝ)*(11-1)/4)*resonanceLead 11 = (1 : ℝ)/104156221095210375 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_12 :
+    ((12 : ℝ)*(12-1)/4)*resonanceLead 12 = (2 : ℝ)/77703211609362714375 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+end FHTMS03
+
+#print axioms FHTMS03.dustW_eval
+#print axioms FHTMS03.dustA_eval
+#print axioms FHTMS03.dust_orbit_deriv
+#print axioms FHTMS03.dust_orbit_mul
+#print axioms FHTMS03.den_pos
+#print axioms FHTMS03.den_resonance
+#print axioms FHTMS03.evenLead_pos
+#print axioms FHTMS03.oddLead_nonneg
+#print axioms FHTMS03.resonanceLead_pos
+#print axioms FHTMS03.resonance_obstruction
+#print axioms FHTMS03.resonance_coefficient_2
+#print axioms FHTMS03.resonance_coefficient_3
+#print axioms FHTMS03.resonance_coefficient_4
+#print axioms FHTMS03.resonance_coefficient_5
+#print axioms FHTMS03.resonance_coefficient_6
+#print axioms FHTMS03.resonance_coefficient_7
+#print axioms FHTMS03.resonance_coefficient_8
+#print axioms FHTMS03.resonance_coefficient_9
+#print axioms FHTMS03.resonance_coefficient_10
+#print axioms FHTMS03.resonance_coefficient_11
+#print axioms FHTMS03.resonance_coefficient_12
