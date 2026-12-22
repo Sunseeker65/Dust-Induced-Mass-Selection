@@ -1,0 +1,194 @@
+name: Mass selection verification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - name: Record start and runner resources
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "FHT_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+          date -u
+          free -h
+          df -h .
+      - uses: actions/checkout@v4
+      - name: Bootstrap Lake manifest if missing
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f lake-manifest.json ]; then
+            if ! command -v elan >/dev/null 2>&1; then
+              curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+              sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+            fi
+            export PATH="$HOME/.elan/bin:$PATH"
+            echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+            lake update
+            test -s lake-manifest.json
+          fi
+      - uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+      - name: Generate internal modules from single FHT.lean
+        shell: python
+        run: |
+          from pathlib import Path
+          import re
+          workflow = Path('.github/workflows/lean-verification.yml').read_text()
+          required_steps = ('Save verified core', 'Check active research',
+                            'Full dynamic axiom and diagnostics report', 'Upload diagnostic logs')
+          actual_steps = re.findall(r'^\s*- name: (.+)$', workflow, re.M)
+          if any(actual_steps.count(name) != 1 for name in required_steps) or not workflow.rstrip().endswith('# FHT-WORKFLOW-END-V3.4'):
+              raise SystemExit('Incomplete workflow upload: replace the entire YAML file, including the end marker.')
+          import hashlib
+          raw = Path('FHT.lean').read_bytes()
+          if hashlib.sha256(raw).hexdigest() != '7eb9e0f5606693098e66d762415223c6fda0ea08de6f57150dd92e69e03dd996':
+              raise SystemExit('Frozen FHT baseline changed')
+          source = raw.replace(b'\r\n', b'\n')
+          marker = b'-- FHT-CACHE-BOUNDARY: active research follows\n'
+          if source.count(marker) != 1:
+              raise SystemExit('Expected exactly one FHT-CACHE-BOUNDARY marker')
+          core, active = source.split(marker)
+          root = Path('.fht-generated')
+          root.mkdir(exist_ok=True)
+          (root / 'FHTCore.lean').write_bytes(core)
+          (root / 'FHTActive.lean').write_bytes(b'import FHTCore\n' + active)
+          research = Path('FHT_MassSelection.lean').read_bytes()
+          research_names = re.findall(rb'^#print axioms\s+(\S+)', research, re.M)
+          if not research_names or re.search(rb'\b(?:sorry|admit|axiom)\b', research):
+              raise SystemExit('Missing research audit or forbidden placeholder')
+          names = re.findall(rb'^#print axioms\s+(\S+)', source, re.M) + research_names
+          if not names or len(names) != len(set(names)):
+              raise SystemExit('Missing or duplicate axiom audit commands')
+          core_names = re.findall(rb'^#print axioms\s+(\S+)', core, re.M)
+          (root / 'CoreAudit.lean').write_bytes(b'import FHTCore\n' + b'\n'.join(b'#print axioms '+n for n in core_names) + b'\n')
+          (root / 'expected.txt').write_bytes(b'\n'.join(names)+b'\n')
+          print(f'Expected reports: {len(names)}; core: {len(core)} bytes ({len(core_names)} reports); active: {len(active)} bytes ({len(names)-len(core_names)} reports)')
+      - name: Restore compiled verified core
+        id: core
+        uses: actions/cache/restore@v4
+        with:
+          path: .fht-cache
+          key: fht-single-core-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('lean-toolchain', 'lakefile.lean', 'lakefile.toml', 'lake-manifest.json', '.fht-generated/FHTCore.lean') }}
+      - name: Compile verified core on cache miss
+        if: steps.core.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .fht-cache
+          /usr/bin/time -v lake env lean -o .fht-cache/FHTCore.olean .fht-generated/FHTCore.lean 2>&1 | tee .fht-generated/core-build.log
+          if grep -Eq '(^|: )(error|warning)(\([^)]*\))?:' .fht-generated/core-build.log; then exit 1; fi
+      - name: Audit cached or freshly compiled core
+        shell: bash
+        run: |
+          set -euo pipefail
+          /usr/bin/time -v lake env bash -c 'export LEAN_PATH="$PWD/.fht-cache:${LEAN_PATH:-}"; lean .fht-generated/CoreAudit.lean' 2>&1 | tee .fht-generated/core-audit.log
+      - name: Validate core axiom reports
+        shell: python
+        run: |
+          import re
+          from collections import Counter
+          from pathlib import Path
+          root=Path('.fht-generated')
+          expected=set(re.findall(r'^#print axioms\s+(\S+)',(root/'CoreAudit.lean').read_text(),re.M))
+          log=(root/'core-audit.log').read_text()
+          pairs=re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]",log,re.M)
+          pairs += [(n,'') for n in re.findall(r"^'([^']+)' does not depend on any axioms",log,re.M)]
+          reports=dict(pairs)
+          duplicates={n:c for n,c in Counter(n for n,_ in pairs).items() if c!=1}
+          allowed={'propext','Classical.choice','Quot.sound'}
+          bad={n:a for n,a in pairs if set(re.findall(r'[^,\s]+',a))-allowed}
+          diagnostics=re.findall(r'^.*(?:^|: )(?:error|warning)(?:\([^)]*\))?:.*$',log,re.M)
+          print(f'Core reports: {len(expected & reports.keys())} / {len(expected)}')
+          if expected != reports.keys() or bad or duplicates or diagnostics:
+              raise SystemExit(f'Core audit failed: missing={expected-reports.keys()}, unexpected={reports.keys()-expected}, bad={bad}, duplicates={duplicates}, diagnostics={diagnostics}')
+      - name: Save verified core
+        if: steps.core.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .fht-cache
+          key: ${{ steps.core.outputs.cache-primary-key }}
+      - name: Check active research
+        id: active
+        shell: bash
+        run: |
+          set -uo pipefail
+          # Reserve at least 15 minutes before the job limit for reporting.
+          remaining=$((315 * 60 - ($(date +%s) - FHT_STARTED)))
+          if (( remaining <= 0 )); then
+            echo 'No active verification time remains after setup/core audit.' | tee .fht-generated/active.log
+            echo 'lean_status=124' >> "$GITHUB_OUTPUT"
+            exit 124
+          fi
+          echo "Active verification budget: ${remaining} seconds"
+          date -u
+          free -h
+          # A controlled timeout preserves the exit status and allows the audit
+          # and diagnostic artifact steps to run, unlike a job cancellation.
+          /usr/bin/time -v timeout --signal=TERM --kill-after=30s "${remaining}s" lake env bash -c 'export LEAN_PATH="$PWD/.fht-cache:${LEAN_PATH:-}"; lean -o .fht-cache/FHTActive.olean .fht-generated/FHTActive.lean && lean FHT_MassSelection.lean' 2>&1 | tee .fht-generated/active.log
+          statuses=("${PIPESTATUS[@]}")
+          status=${statuses[0]}
+          if [[ ${statuses[1]} != 0 ]]; then
+            echo 'Log write failed.' >&2
+            status=125
+          fi
+          echo "lean_status=$status" >> "$GITHUB_OUTPUT"
+          echo "Active exit status: $status (124=timeout; 137=SIGKILL or forced timeout)"
+          date -u
+          free -h
+          exit "$status"
+      - name: Full dynamic axiom and diagnostics report
+        if: always() && steps.active.outcome != 'skipped'
+        shell: python
+        env:
+          LEAN_STATUS: ${{ steps.active.outputs.lean_status }}
+        run: |
+          import re, os
+          from collections import Counter
+          from pathlib import Path
+          root=Path('.fht-generated')
+          expected=set((root/'expected.txt').read_text().splitlines())
+          log='\n'.join((root/n).read_text() for n in ('core-audit.log','active.log') if (root/n).exists())
+          pairs=re.findall(r"^'([^']+)' depends on axioms: \[([^\]]*)\]",log,re.M)
+          pairs += [(n,'') for n in re.findall(r"^'([^']+)' does not depend on any axioms",log,re.M)]
+          reports=dict(pairs)
+          duplicates={n:c for n,c in Counter(n for n,_ in pairs).items() if c!=1}
+          allowed={'propext','Classical.choice','Quot.sound'}
+          bad={n:a for n,a in pairs if set(re.findall(r'[^,\s]+',a))-allowed}
+          missing=expected-reports.keys()
+          unexpected=reports.keys()-expected
+          errors=re.findall(r'^.*(?:^|: )error(?:\([^)]*\))?:.*$',log,re.M)
+          warnings=re.findall(r'^.*(?:^|: )warning(?:\([^)]*\))?:.*$',log,re.M)
+          status=os.environ.get('LEAN_STATUS','')
+          print(f'Reports: {len(expected & reports.keys())} / {len(expected)}')
+          print(f'Accepted reports: {len((expected & reports.keys()) - bad.keys() - duplicates.keys())} / {len(expected)}')
+          print('Active Lean exit status:',status or 'missing (interrupted or not recorded)')
+          print('Missing reports:',sorted(missing))
+          print('Unexpected reports:',sorted(unexpected))
+          print('Duplicate reports:',duplicates)
+          print('Error locations:',errors)
+          print('Warnings:',warnings)
+          print('Disallowed dependencies:',bad)
+          if status!='0' or missing or unexpected or duplicates or bad or errors or warnings:
+              raise SystemExit('Verification incomplete or failed; no full acceptance.')
+          print(f'All {len(expected)} theorem dependency reports accepted.')
+      - name: Upload diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FHT-verification-logs
+          path: |
+            .fht-generated/*.log
+            .fht-generated/expected.txt
+          include-hidden-files: true
+          if-no-files-found: ignore
+# FHT-WORKFLOW-END-V3.4

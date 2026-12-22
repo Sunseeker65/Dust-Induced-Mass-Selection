@@ -1,0 +1,5 @@
+.lake/
+.fht-cache/
+.fht-generated/
+*.olean
+*.ilean
