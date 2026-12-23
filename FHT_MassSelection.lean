@@ -291,9 +291,9 @@ theorem odd_recursion_unique (n : ℕ) (v : ℝ) (e o : ℕ → ℝ)
     intro hj
     rw [oddLead]
     have hd := den_pos n (2*(j+1)+1) (by omega) (by omega)
-    rw [mul_div_assoc]
+    rw [← mul_div_assoc]
     apply (eq_div_iff (ne_of_gt hd)).2
-    rw [ mul_comm (o (j+1)), hs j (by omega), ih (by omega), he j (by omega)]
+    rw [mul_comm (o (j+1)), hs j (by omega), ih (by omega), he j (by omega)]
     ring
 
 /-- A zero resonant leading coefficient forces the first odd potential coefficient to vanish. -/
