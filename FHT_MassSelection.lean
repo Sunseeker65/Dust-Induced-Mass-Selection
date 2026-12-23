@@ -1,1 +1,474 @@
+import FHTActive
+
+namespace MassSelection
+
+-- MS01: algebraic certificate for the surviving cubic invariant.
+-- d denotes m * D / 2. The hypothesis is M'' = d - K*M - 2*M^3.
+theorem MS01_cubic_invariant (M V K d k : ℝ) :
+    V * k^2 = -2*k*(-V*k/2) ∧
+    -(d-K*M-2*M^3)*k/2 =
+      2*k*(M*k^2-d/4)-2*M*(k^3-(M^2/2+K/4)*k) ∧
+    -M*V*k = 2*M*(-V*k/2) := by
+  constructor
+  · ring
+  constructor <;> ring
+
+#print axioms MassSelection.MS01_cubic_invariant
+
+end MassSelection
+
+namespace FHTMS02
+
+/-- The cubic invariant satisfies the actual differential Bloch equations. -/
+theorem cubic_bloch {M V : ℝ → ℝ} (K d k t : ℝ)
+    (hM : HasDerivAt M (V t) t)
+    (hV : HasDerivAt V (d - K * M t - 2 * M t ^ 3) t) :
+    HasDerivAt (fun u => M u * k^2 - d/4) (-2*k*(-V t*k/2)) t ∧
+    HasDerivAt (fun u => -V u*k/2)
+      (2*k*(M t*k^2-d/4)-2*M t*(k^3-(M t^2/2+K/4)*k)) t ∧
+    HasDerivAt (fun u => k^3-(M u^2/2+K/4)*k) (2*M t*(-V t*k/2)) t := by
+  refine ⟨?_, ?_, ?_⟩
+  · exact ((hM.mul_const (k^2)).sub_const (d/4)).congr_deriv (by ring)
+  · exact ((hV.neg.mul_const k).div_const 2).congr_deriv (by ring)
+  · exact ((hasDerivAt_const t (k^3)).sub
+      ((((hM.pow 2).div_const 2).add_const (K/4)).mul_const k)).congr_deriv (by ring)
+
+/-- Periodicity of the explicit invariant, with periodic velocity explicit. -/
+theorem cubic_periodic {M V : ℝ → ℝ} {T : ℝ} (K d k : ℝ)
+    (hM : Function.Periodic M T) (hV : Function.Periodic V T) :
+    Function.Periodic (fun t => M t*k^2-d/4) T ∧
+    Function.Periodic (fun t => -V t*k/2) T ∧
+    Function.Periodic (fun t => k^3-(M t^2/2+K/4)*k) T := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro t
+    dsimp
+    rw [hM t]
+  · intro t
+    dsimp
+    rw [hV t]
+  · intro t
+    dsimp
+    rw [hM t]
+
+/-- The dust term prevents the cubic invariant from vanishing at zero momentum. -/
+theorem cubic_zero_momentum_nonzero (M d : ℝ) (hd : d ≠ 0) :
+    M * (0 : ℝ)^2 - d/4 ≠ 0 := by
+  intro h
+  apply hd
+  linarith
+
+/-- Algebraic mass scaling of the acceleration at the selected mass. -/
+theorem selected_acceleration (m lam a D K : ℝ) (hm : m^2 = lam) :
+    m*(D/2-K*a-2*lam*a^3) = m*D/2-K*(m*a)-2*(m*a)^3 := by
+  rw [← hm]
+  ring
+
+/-- Laurent coefficient at order four, in the real-residue q convention.
+The coefficient equation is an explicit hypothesis, not a pole existence theorem. -/
+theorem laurent_fourth_zero (c4 : ℂ) (h : 12*c4 = 6*c4) : c4 = 0 := by
+  linear_combination h / 6
+
+/-- The first odd regular coefficient of the scalar potential is nonzero
+for every real mass ratio strictly above one, when dust is nonzero. -/
+theorem odd_coefficient_nonzero (D n : ℝ) (hD : D ≠ 0) (hn : 1 < n) :
+    D*n*(n-1)/4 ≠ 0 := by
+  have hn0 : n ≠ 0 := by linarith
+  have hn1 : n-1 ≠ 0 := by linarith
+  exact div_ne_zero (mul_ne_zero (mul_ne_zero hD hn0) hn1) (by norm_num)
+
+/-- Conditional algebraic selection once the local odd-coefficient condition
+has been established by a separate analytic theorem. -/
+theorem mass_ratio_selection (D n : ℝ) (hD : D ≠ 0) (hn : 0 < n)
+    (h : D*n*(n-1)/4 = 0) : n = 1 := by
+  have hn0 : n ≠ 0 := ne_of_gt hn
+  have hz : D*n*(n-1) = 0 := by linarith
+  have hsub := (mul_eq_zero.mp hz).resolve_left (mul_ne_zero hD hn0)
+  linarith
+
+end FHTMS02
+
+#print axioms FHTMS02.cubic_bloch
+#print axioms FHTMS02.cubic_periodic
+#print axioms FHTMS02.cubic_zero_momentum_nonzero
+#print axioms FHTMS02.selected_acceleration
+#print axioms FHTMS02.laurent_fourth_zero
+#print axioms FHTMS02.odd_coefficient_nonzero
+#print axioms FHTMS02.mass_ratio_selection
+
+namespace FHTMS03
+
+open Polynomial (X C)
+open FHTN109LemniscateBridge (Pr orbEv orbD orbMul orbEv_deriv orbEv_mul)
+
+/-- Dust-deformed orbit polynomial, using the existing FHT orbit algebra. -/
+noncomputable def dustW (c D K lam : ℝ) : Polynomial ℝ :=
+  C c + C D * X - C K * X^2 - C lam * X^4
+
+noncomputable def dustA (D K lam : ℝ) : Polynomial ℝ :=
+  C (D/2) - C K * X - C lam * X^3 - C lam * X^3
+
+theorem dustW_eval (c D K lam x : ℝ) :
+    (dustW c D K lam).eval x = c + D*x - K*x^2 - lam*x^4 := by
+  simp [dustW, Polynomial.eval_mul, Polynomial.eval_pow]
+
+theorem dustA_eval (D K lam x : ℝ) :
+    (dustA D K lam).eval x = D/2 - K*x - 2*lam*x^3 := by
+  (simp [dustA, Polynomial.eval_mul, Polynomial.eval_pow]; ring)
+
+theorem dust_orbit_deriv {a v : ℝ → ℝ} {c D K lam : ℝ}
+    (da : ∀ t, HasDerivAt a (v t) t)
+    (dv : ∀ t, HasDerivAt v (D/2-K*a t-2*lam*a t^3) t)
+    (fr : ∀ t, v t^2 = c+D*a t-K*a t^2-lam*a t^4)
+    (g : Pr) (t : ℝ) :
+    HasDerivAt (orbEv a v g) (orbEv a v (orbD (dustW c D K lam) (dustA D K lam) g) t) t := by
+  apply orbEv_deriv da
+  · intro s
+    rw [dustA_eval]
+    exact dv s
+  · intro s
+    rw [dustW_eval]
+    exact fr s
+
+theorem dust_orbit_mul {a v : ℝ → ℝ} {c D K lam : ℝ}
+    (fr : ∀ t, v t^2 = c+D*a t-K*a t^2-lam*a t^4)
+    (g h : Pr) (t : ℝ) :
+    orbEv a v (orbMul (dustW c D K lam) g h) t = orbEv a v g t * orbEv a v h t := by
+  apply orbEv_mul
+  intro s
+  rw [dustW_eval]
+  exact fr s
+
+/-- Frobenius denominator before the resonant index. -/
+def den (n j : ℕ) : ℝ := (j : ℝ) * (2*(n : ℝ)+1-j)
+
+theorem den_pos (n j : ℕ) (hj : 0 < j) (hjn : j ≤ 2*n) : 0 < den n j := by
+  unfold den
+  have h1 : (0 : ℝ) < j := by exact_mod_cast hj
+  have h2 : (j : ℝ) ≤ 2*(n : ℝ) := by exact_mod_cast hjn
+  exact mul_pos h1 (by linarith)
+
+theorem den_resonance (n : ℕ) : den n (2*n+1) = 0 := by
+  simp [den, Nat.cast_add, Nat.cast_mul]
+
+/-- Leading even coefficients, with one factor of energy per step. -/
+noncomputable def evenLead (n : ℕ) : ℕ → ℝ
+  | 0 => 1
+  | j+1 => evenLead n j / den n (2*(j+1))
+
+theorem evenLead_pos (n j : ℕ) (hj : j ≤ n) : 0 < evenLead n j := by
+  induction j with
+  | zero => norm_num [evenLead]
+  | succ j ih =>
+    rw [evenLead]
+    exact div_pos (ih (by omega)) (den_pos n _ (by omega) (by omega))
+
+/-- Leading odd coefficients after factoring out the first odd potential coefficient.
+Index j corresponds to Frobenius order 2*j+1. -/
+noncomputable def oddLead (n : ℕ) : ℕ → ℝ
+  | 0 => 0
+  | j+1 => (oddLead n j + evenLead n j) / den n (2*(j+1)+1)
+
+theorem oddLead_nonneg (n j : ℕ) (hj : j < n) : 0 ≤ oddLead n j := by
+  induction j with
+  | zero => simp [oddLead]
+  | succ j ih =>
+    rw [oddLead]
+    exact div_nonneg (add_nonneg (ih (by omega)) (le_of_lt (evenLead_pos n j (by omega))))
+      (le_of_lt (den_pos n _ (by omega) (by omega)))
+
+/-- At resonance the last step has no denominator. -/
+noncomputable def resonanceLead (n : ℕ) : ℝ := oddLead n (n-1) + evenLead n (n-1)
+
+theorem resonanceLead_pos (n : ℕ) (hn : 0 < n) : 0 < resonanceLead n := by
+  unfold resonanceLead
+  exact add_pos_of_nonneg_of_pos (oddLead_nonneg n _ (by omega)) (evenLead_pos n _ (by omega))
+
+theorem resonance_obstruction (n : ℕ) (hn : 2 ≤ n) (D : ℝ) (hD : D ≠ 0) :
+    (-D*(n : ℝ)*((n : ℝ)-1)/4) * resonanceLead n ≠ 0 := by
+  have hn0 : (n : ℝ) ≠ 0 := by exact_mod_cast (show n ≠ 0 by omega)
+  have hn2 : (2 : ℝ) ≤ n := by exact_mod_cast hn
+  exact mul_ne_zero (div_ne_zero (mul_ne_zero (mul_ne_zero (neg_ne_zero.mpr hD) hn0)
+    (by linarith)) (by norm_num)) (ne_of_gt (resonanceLead_pos n (by omega)))
+
+theorem resonance_coefficient_2 :
+    ((2 : ℝ)*(2-1)/4)*resonanceLead 2 = (1 : ℝ)/6 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_3 :
+    ((3 : ℝ)*(3-1)/4)*resonanceLead 3 = (1 : ℝ)/25 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_4 :
+    ((4 : ℝ)*(4-1)/4)*resonanceLead 4 = (2 : ℝ)/735 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_5 :
+    ((5 : ℝ)*(5-1)/4)*resonanceLead 5 = (1 : ℝ)/11907 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_6 :
+    ((6 : ℝ)*(6-1)/4)*resonanceLead 6 = (1 : ℝ)/686070 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_7 :
+    ((7 : ℝ)*(7-1)/4)*resonanceLead 7 = (2 : ℝ)/124227675 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_8 :
+    ((8 : ℝ)*(8-1)/4)*resonanceLead 8 = (8 : ℝ)/65219529375 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_9 :
+    ((9 : ℝ)*(9-1)/4)*resonanceLead 9 = (2 : ℝ)/2931980176125 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_10 :
+    ((10 : ℝ)*(10-1)/4)*resonanceLead 10 = (1 : ℝ)/346400130626550 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_11 :
+    ((11 : ℝ)*(11-1)/4)*resonanceLead 11 = (1 : ℝ)/104156221095210375 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+theorem resonance_coefficient_12 :
+    ((12 : ℝ)*(12-1)/4)*resonanceLead 12 = (2 : ℝ)/77703211609362714375 := by
+  norm_num [resonanceLead, oddLead, evenLead, den]
+
+end FHTMS03
+
+#print axioms FHTMS03.dustW_eval
+#print axioms FHTMS03.dustA_eval
+#print axioms FHTMS03.dust_orbit_deriv
+#print axioms FHTMS03.dust_orbit_mul
+#print axioms FHTMS03.den_pos
+#print axioms FHTMS03.den_resonance
+#print axioms FHTMS03.evenLead_pos
+#print axioms FHTMS03.oddLead_nonneg
+#print axioms FHTMS03.resonanceLead_pos
+#print axioms FHTMS03.resonance_obstruction
+#print axioms FHTMS03.resonance_coefficient_2
+#print axioms FHTMS03.resonance_coefficient_3
+#print axioms FHTMS03.resonance_coefficient_4
+#print axioms FHTMS03.resonance_coefficient_5
+#print axioms FHTMS03.resonance_coefficient_6
+#print axioms FHTMS03.resonance_coefficient_7
+#print axioms FHTMS03.resonance_coefficient_8
+#print axioms FHTMS03.resonance_coefficient_9
+#print axioms FHTMS03.resonance_coefficient_10
+#print axioms FHTMS03.resonance_coefficient_11
+#print axioms FHTMS03.resonance_coefficient_12
+
+namespace FHTMS04
+
+open FHTMS03
+
+/-- The leading even coefficient is uniquely forced by the triangular recursion. -/
+theorem even_recursion_unique (n : ℕ) (e : ℕ → ℝ)
+    (h0 : e 0 = 1)
+    (hs : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j) :
+    ∀ j, j ≤ n → e j = evenLead n j := by
+  intro j
+  induction j with
+  | zero => intro _; simpa [evenLead] using h0
+  | succ j ih =>
+    intro hj
+    rw [evenLead]
+    have hd := den_pos n (2*(j+1)) (by omega) (by omega)
+    apply (eq_div_iff (ne_of_gt hd)).2
+    rw [mul_comm, hs j (by omega), ih (by omega)]
+
+/-- The odd leading coefficient is forced by the first odd potential term.
+The hypotheses describe the leading coefficient recursion, not its analytic derivation. -/
+theorem odd_recursion_unique (n : ℕ) (v : ℝ) (e o : ℕ → ℝ)
+    (he : ∀ j, j ≤ n → e j = evenLead n j)
+    (h0 : o 0 = 0)
+    (hs : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) = o j + v * e j) :
+    ∀ j, j < n → o j = v * oddLead n j := by
+  intro j
+  induction j with
+  | zero => intro _; simp [oddLead, h0]
+  | succ j ih =>
+    intro hj
+    rw [oddLead]
+    have hd := den_pos n (2*(j+1)+1) (by omega) (by omega)
+    rw [← mul_div_assoc]
+    apply (eq_div_iff (ne_of_gt hd)).2
+    rw [mul_comm (o (j+1)), hs j (by omega), ih (by omega), he j (by omega)]
+    ring
+
+/-- A zero resonant leading coefficient forces the first odd potential coefficient to vanish. -/
+theorem resonance_forces_odd_zero (n : ℕ) (hn : 0 < n) (v : ℝ)
+    (e o : ℕ → ℝ) (he : ∀ j, j ≤ n → e j = evenLead n j)
+    (ho : ∀ j, j < n → o j = v * oddLead n j)
+    (hr : o (n-1) + v * e (n-1) = 0) : v = 0 := by
+  rw [ho _ (by omega), he _ (by omega), ← mul_add] at hr
+  exact (mul_eq_zero.mp hr).resolve_right (ne_of_gt (resonanceLead_pos n hn))
+
+/-- The local indicial condition, when supplied by a meromorphic spectral theorem,
+forces the positive mass ratio to equal the nonnegative integer pole index. -/
+theorem indicial_integer (r : ℝ) (l : ℕ) (hr : 0 < r)
+    (h : r*(r+1) = (l : ℝ)*((l : ℝ)+1)) : r = l := by
+  have hl : 0 ≤ (l : ℝ) := by positivity
+  have hp : (r-(l : ℝ))*(r+(l : ℝ)+1) = 0 := by nlinarith [h]
+  have hn : r+(l : ℝ)+1 ≠ 0 := by linarith
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hp).resolve_right hn)
+
+/-- Local selection from the indicial and odd Laurent conditions.
+Both spectral conditions remain explicit hypotheses. -/
+theorem local_selection (r D : ℝ) (l : ℕ) (hr : 0 < r) (hD : D ≠ 0)
+    (hi : r*(r+1) = (l : ℝ)*((l : ℝ)+1))
+    (ho : D*r*(r-1)/4 = 0) : r = 1 ∧ l = 1 := by
+  have h := FHTMS02.mass_ratio_selection D r hD hr ho
+  have hl := indicial_integer r l hr hi
+  refine ⟨h, ?_⟩
+  have hc : (l : ℝ) = 1 := hl.symm.trans h
+  exact_mod_cast hc
+
+/-- The selected positive ratio is equivalent to the squared mass relation. -/
+theorem positive_mass_from_ratio (m s : ℝ) (hs : 0 < s) (h : m/s = 1) : m = s := by
+  have hh := (div_eq_iff (ne_of_gt hs)).mp h
+  simpa using hh
+
+/-- The cubic Bloch vector has constant squared norm along its differential flow. -/
+theorem bloch_norm_deriv {P Q R : ℝ → ℝ} (M k t : ℝ)
+    (hp : HasDerivAt P (-2*k*Q t) t)
+    (hq : HasDerivAt Q (2*k*P t-2*M*R t) t)
+    (hr : HasDerivAt R (2*M*Q t) t) :
+    HasDerivAt (fun u => P u^2+Q u^2+R u^2) 0 t := by
+  exact (((hp.pow 2).add (hq.pow 2)).add (hr.pow 2)).congr_deriv (by ring)
+
+end FHTMS04
+
+#print axioms FHTMS04.even_recursion_unique
+#print axioms FHTMS04.odd_recursion_unique
+#print axioms FHTMS04.resonance_forces_odd_zero
+#print axioms FHTMS04.indicial_integer
+#print axioms FHTMS04.local_selection
+#print axioms FHTMS04.positive_mass_from_ratio
+#print axioms FHTMS04.bloch_norm_deriv
+
+namespace FHTMS05
+open FHTMS03 FHTMS04
+
+/-- Eliminate the leading coefficient sequences from the resonant recursion. -/
+theorem recursion_compatibility (n : ℕ) (hn : 0 < n) (v : ℝ)
+    (e o : ℕ → ℝ) (he0 : e 0 = 1) (ho0 : o 0 = 0)
+    (he : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j)
+    (ho : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) = o j + v * e j)
+    (hr : o (n-1) + v * e (n-1) = 0) : v = 0 := by
+  have heq := even_recursion_unique n e he0 he
+  have hoq := odd_recursion_unique n v e o heq ho0 ho
+  exact resonance_forces_odd_zero n hn v e o heq hoq hr
+
+/-- No compatible leading recursion at a higher integer dust mass. -/
+theorem dust_recursion_impossible (n : ℕ) (hn : 2 ≤ n) (D : ℝ) (hD : D ≠ 0)
+    (e o : ℕ → ℝ) (he0 : e 0 = 1) (ho0 : o 0 = 0)
+    (he : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j)
+    (ho : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) =
+      o j + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e j)
+    (hr : o (n-1) + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e (n-1) = 0) : False := by
+  have hz := recursion_compatibility n (by omega) (-D*(n : ℝ)*((n : ℝ)-1)/4)
+    e o he0 ho0 he ho hr
+  exact resonance_obstruction n hn D hD (by rw [hz, zero_mul])
+
+/-- Integer selection from compatibility, without assuming the odd coefficient vanishes. -/
+theorem integer_selection (n : ℕ) (hn : 0 < n) (D : ℝ) (hD : D ≠ 0)
+    (e o : ℕ → ℝ) (he0 : e 0 = 1) (ho0 : o 0 = 0)
+    (he : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j)
+    (ho : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) =
+      o j + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e j)
+    (hr : o (n-1) + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e (n-1) = 0) : n = 1 := by
+  by_contra h
+  exact dust_recursion_impossible n (by omega) D hD e o he0 ho0 he ho hr
+
+/-- The selected ratio yields a positive square-root mass. -/
+theorem selected_mass_sqrt (m lam : ℝ) (hl : 0 < lam)
+    (h : m / Real.sqrt lam = 1) : m = Real.sqrt lam := by
+  exact positive_mass_from_ratio m (Real.sqrt lam) (Real.sqrt_pos.2 hl) h
+
+/-- Local indicial and recursion assumptions imply the physical mass relation. -/
+theorem mass_from_recursion (m lam D : ℝ) (hl : 0 < lam) (hm : 0 < m)
+    (hD : D ≠ 0) (n : ℕ)
+    (hi : (m / Real.sqrt lam)*(m / Real.sqrt lam+1) = (n : ℝ)*((n : ℝ)+1))
+    (e o : ℕ → ℝ) (he0 : e 0 = 1) (ho0 : o 0 = 0)
+    (he : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j)
+    (ho : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) =
+      o j + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e j)
+    (hr : o (n-1) + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e (n-1) = 0) :
+    m = Real.sqrt lam := by
+  have hp : 0 < m / Real.sqrt lam := div_pos hm (Real.sqrt_pos.2 hl)
+  have hratio := indicial_integer (m / Real.sqrt lam) n hp hi
+  have hnreal : (0 : ℝ) < (n : ℝ) := by rw [← hratio]; exact hp
+  have hn : 0 < n := by exact_mod_cast hnreal
+  have h1 := integer_selection n hn D hD e o he0 ho0 he ho hr
+  apply selected_mass_sqrt m lam hl
+  simpa [h1] using hratio
+
+end FHTMS05
+
+#print axioms FHTMS05.recursion_compatibility
+#print axioms FHTMS05.dust_recursion_impossible
+#print axioms FHTMS05.integer_selection
+#print axioms FHTMS05.selected_mass_sqrt
+#print axioms FHTMS05.mass_from_recursion
+
+namespace FHTMS06
+
+/-- Scalar reduction of the rotated Dirac system, with complex coefficients. -/
+theorem scalar_reduction (M V k u w : ℂ) :
+    -Complex.I*V*u-Complex.I*M*(-Complex.I*M*u+k*w)
+      + k*(-k*u+Complex.I*M*w) = -(k^2+M^2+Complex.I*V)*u := by
+  linear_combination M^2*u*Complex.I_sq
+
+/-- Opposite scalar component of the same first order system. -/
+theorem scalar_reduction_other (M V k u w : ℂ) :
+    Complex.I*V*w+Complex.I*M*(-k*u+Complex.I*M*w)
+      - k*(-Complex.I*M*u+k*w) = -(k^2+M^2-Complex.I*V)*w := by
+  linear_combination M^2*w*Complex.I_sq
+
+/-- The third order scalar invariant has a conserved quadratic expression.
+Here q is the coefficient in y'' = q*y. -/
+theorem scalar_spectral_integral {q b c d : ℝ → ℝ} (t : ℝ)
+    (hq : HasDerivAt q (deriv q t) t)
+    (hb : HasDerivAt b (c t) t)
+    (hc : HasDerivAt c (d t) t)
+    (hd : HasDerivAt d (4*q t*c t+2*deriv q t*b t) t) :
+    HasDerivAt (fun s => c s^2-2*b s*d s+4*q s*b s^2) 0 t := by
+  exact (((hc.pow 2).sub (((hb.mul hd).const_mul 2))).add
+    ((hq.mul (hb.pow 2)).const_mul 4)).congr_deriv (by ring)
+
+/-- Leading pole balance of the scalar third order invariant.
+For b ~ z^(-p), q ~ A*z^(-2), the indicial coefficient factors. -/
+theorem scalar_pole_factor (p A : ℂ) :
+    -p*(p+1)*(p+2)+4*A*p+4*A = (p+1)*(4*A-p*(p+2)) := by ring
+
+/-- A positive even pole order forces the triangular scalar pole strength. -/
+theorem scalar_even_pole_strength (n : ℕ) (A : ℂ)
+    (h : -(2*(n : ℂ))*(2*(n : ℂ)+1)*(2*(n : ℂ)+2)
+      +4*A*(2*(n : ℂ))+4*A = 0) : A = (n : ℂ)*((n : ℂ)+1) := by
+  have hp : (2*(n : ℂ)+1)*(4*A-(2*(n : ℂ))*(2*(n : ℂ)+2)) = 0 := by
+    rw [← scalar_pole_factor]
+    exact h
+  have hn : 2*(n : ℂ)+1 ≠ 0 := by
+    intro hz
+    have hr := congrArg Complex.re hz
+    simp at hr
+    have hn0 : 0 ≤ (n : ℝ) := by positivity
+    linarith
+  have hz := (mul_eq_zero.mp hp).resolve_left hn
+  linear_combination hz / 4
+
+/-- The first odd Laurent coefficient follows directly from the Miura map.
+The real-residue convention uses a formal variable with residue one. -/
+theorem miura_first_odd (r D : ℂ) :
+    2*r^2*(-D/8)-r*2*(-D/8) = -D*r*(r-1)/4 := by ring
+
+end FHTMS06
+
+#print axioms FHTMS06.scalar_reduction
+#print axioms FHTMS06.scalar_reduction_other
+#print axioms FHTMS06.scalar_spectral_integral
+#print axioms FHTMS06.scalar_pole_factor
+#print axioms FHTMS06.scalar_even_pole_strength
+#print axioms FHTMS06.miura_first_odd
 
