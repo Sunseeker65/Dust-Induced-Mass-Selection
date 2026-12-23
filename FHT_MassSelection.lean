@@ -597,3 +597,170 @@ end FHTMS07
 #print axioms FHTMS07.complex_spectral_integral
 #print axioms FHTMS07.hierarchy_first_zero
 #print axioms FHTMS07.dirac_commutator_scalar
+
+namespace FHTMS08
+
+-- Joint leading and first odd Laurent hierarchy, in real normalized coordinates.
+theorem odd_initial (c d v : ℝ)
+    (h : -4*d = -2*v*c) : d = v*c/2 := by linarith
+
+theorem even_step_positive (n j : ℕ) (c d : ℝ) (hj : j < n) (hc : 0 < c)
+    (h : 2*((j : ℝ)+1)*d = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c) : 0 < d := by
+  have hjr : (j : ℝ) < n := by exact_mod_cast hj
+  have hj0 : 0 ≤ (j : ℝ) := by positivity
+  have hn0 : 0 ≤ (n : ℝ) := by positivity
+  have hf : 0 < (n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1) := by
+    nlinarith [mul_pos (sub_pos.mpr hjr) (show 0 < (n : ℝ)+(j : ℝ)+1 by linarith)]
+  have hp : 0 < (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c := by positivity
+  rw [← h] at hp
+  by_contra hn
+  exact (not_lt_of_ge (mul_nonpos_of_nonneg_of_nonpos (by positivity) (le_of_not_gt hn))) hp
+
+theorem even_positive_range (n : ℕ) (c : ℕ → ℝ) (h0 : 0 < c 0)
+    (h : ∀ j < n, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j) :
+    ∀ j ≤ n, 0 < c j := by
+  intro j
+  induction j with
+  | zero => intro _; exact h0
+  | succ j ih =>
+    intro hj
+    exact even_step_positive n j _ _ (by omega) (ih (by omega)) (h j (by omega))
+
+theorem odd_factor_positive (n j : ℕ) (hj : 1 ≤ j) (hn : j ≤ n+1) :
+    0 < 4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1) := by
+  have h1 : (1 : ℝ) ≤ j := by exact_mod_cast hj
+  have h2 : (j : ℝ) ≤ (n : ℝ)+1 := by exact_mod_cast hn
+  have h3 : 0 ≤ (n : ℝ) := by positivity
+  have hp : 0 < (2*(n : ℝ)-2*(j : ℝ)+3)*(2*(n : ℝ)+2*(j : ℝ)-1) := by
+    apply mul_pos
+    · linarith
+    · linarith
+  nlinarith
+
+theorem odd_step_positive (n j : ℕ) (c d e : ℝ) (hj : 1 ≤ j) (hn : j ≤ n)
+    (hc : 0 < c) (hd : 0 ≤ d)
+    (h : 4*(2*(j : ℝ)-1)*e = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d+(8*(j : ℝ)-2)*c) : 0 < e := by
+  have hjr : (1 : ℝ) ≤ j := by exact_mod_cast hj
+  have hf := odd_factor_positive n j hj (by omega)
+  have hnon : 0 ≤ (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d :=
+    mul_nonneg (mul_nonneg (by linarith) hf.le) hd
+  have hp : 0 < (8*(j : ℝ)-2)*c := mul_pos (by linarith) hc
+  have hh : 0 < 4*(2*(j : ℝ)-1)*e := by linarith
+  by_contra hz
+  exact (not_lt_of_ge (mul_nonpos_of_nonneg_of_nonpos (by linarith) (le_of_not_gt hz))) hh
+
+theorem odd_positive_range (n : ℕ) (c d : ℕ → ℝ) (hc : ∀ j ≤ n, 0 < c j)
+    (hd : 0 < d 1)
+    (h : ∀ j, 1 ≤ j → j ≤ n → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*c j) :
+    ∀ j, 1 ≤ j → j ≤ n+1 → 0 < d j := by
+  intro j
+  induction j with
+  | zero => omega
+  | succ j ih =>
+    intro hj hn
+    by_cases hz : j = 0
+    · simpa [hz] using hd
+    · exact odd_step_positive n j _ _ _ (by omega) (by omega) (hc j (by omega)) (ih (by omega) (by omega)).le (h j (by omega) (by omega))
+
+theorem odd_factor_nonzero (n j : ℕ) :
+    4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1) ≠ 0 := by
+  intro h
+  have hi : 4*(n : ℤ)*((n : ℤ)+1)-(2*(j : ℤ)-3)*(2*(j : ℤ)-1) = 0 := by exact_mod_cast h
+  have hh : 4*((n : ℤ)*((n : ℤ)+1)-(j : ℤ)^2+2*(j : ℤ)) = 3 := by nlinarith [hi]
+  omega
+
+theorem odd_tail_nonzero (n j : ℕ) (d e : ℝ) (hj : 2 ≤ j) (hd : d ≠ 0)
+    (h : 4*(2*(j : ℝ)-1)*e = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d) : e ≠ 0 := by
+  have hjr : (2 : ℝ) ≤ j := by exact_mod_cast hj
+  intro hz
+  rw [hz, mul_zero] at h
+  exact (mul_ne_zero (mul_ne_zero (by linarith) (odd_factor_nonzero n j)) hd) h.symm
+
+theorem even_tail_zero (n : ℕ) (c : ℕ → ℝ)
+    (h : ∀ j, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j) :
+    ∀ k : ℕ, c (n+1+k) = 0 := by
+  intro k
+  induction k with
+  | zero =>
+    have hh := h n
+    rw [sub_self, mul_zero, zero_mul] at hh
+    have hp : (2*((n : ℝ)+1)) ≠ 0 := by positivity
+    simpa using (mul_eq_zero.mp hh).resolve_left hp
+  | succ k ih =>
+    have hh := h (n+1+k)
+    rw [ih, mul_zero] at hh
+    exact (mul_eq_zero.mp hh).resolve_left (by positivity)
+
+theorem odd_tail_persistence (n : ℕ) (hn : 1 ≤ n) (d : ℕ → ℝ) (hd : d (n+1) ≠ 0)
+    (h : ∀ j, n+1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j) :
+    ∀ k : ℕ, d (n+1+k) ≠ 0 := by
+  intro k
+  induction k with
+  | zero => simpa using hd
+  | succ k ih => exact odd_tail_nonzero n (n+1+k) _ _ (by omega) ih (h _ (by omega))
+
+-- No simultaneous termination of the two normalized coefficient sequences.
+theorem joint_nontermination (n : ℕ) (hn : 1 ≤ n) (c d : ℕ → ℝ)
+    (hc : 0 < c 0) (hd : d 1 = c 0/2)
+    (he : ∀ j, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j)
+    (ho : ∀ j, 1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*c j) :
+    ∀ j, 1 ≤ j → d j ≠ 0 := by
+  have hp := odd_positive_range n c d (even_positive_range n c hc (fun j _ => he j)) (by linarith) (fun j hj _ => ho j hj)
+  intro j hj
+  by_cases hle : j ≤ n+1
+  · exact ne_of_gt (hp j hj hle)
+  · have ht := odd_tail_persistence n hn d (ne_of_gt (hp (n+1) (by omega) (by omega)))
+      (fun i hi => by
+        have hz := even_tail_zero n c he (i-(n+1))
+        have hiq : n+1+(i-(n+1)) = i := by omega
+        rw [hiq] at hz
+        simpa [hz] using ho i (by omega)) (j-(n+1))
+    have hje : n+1+(j-(n+1)) = j := by omega
+    simpa [hje] using ht
+
+-- Remove the normalization of the odd coefficient by dividing by its nonzero value.
+theorem odd_coefficient_forced_zero (n : ℕ) (hn : 1 ≤ n) (c d : ℕ → ℝ) (v : ℝ)
+    (hc : 0 < c 0) (hd : d 1 = v*c 0/2)
+    (he : ∀ j, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j)
+    (ho : ∀ j, 1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*v*c j)
+    (N : ℕ) (hN : 1 ≤ N) (hz : d N = 0) : v = 0 := by
+  by_contra hv
+  let f : ℕ → ℝ := fun j => d j / v
+  have hf : f 1 = c 0/2 := by
+    dsimp [f]
+    rw [hd]
+    field_simp [hv]
+  have hh : ∀ j, 1 ≤ j → 4*(2*(j : ℝ)-1)*f (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*f j+(8*(j : ℝ)-2)*c j := by
+    intro j hj
+    dsimp [f]
+    field_simp [hv]
+    linear_combination ho j hj
+  apply joint_nontermination n hn c f hc hf he hh N hN
+  simp [f, hz]
+
+-- Dust selection from the joint hierarchy, without a separate Frobenius hypothesis.
+theorem dust_joint_selection (n : ℕ) (hn : 1 ≤ n) (c d : ℕ → ℝ) (D : ℝ) (hD : D ≠ 0)
+    (hc : 0 < c 0) (hd : d 1 = (-D*(n : ℝ)*((n : ℝ)-1)/4)*c 0/2)
+    (he : ∀ j, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j)
+    (ho : ∀ j, 1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*(-D*(n : ℝ)*((n : ℝ)-1)/4)*c j)
+    (N : ℕ) (hN : 1 ≤ N) (hz : d N = 0) : n = 1 := by
+  have hv := odd_coefficient_forced_zero n hn c d _ hc hd he ho N hN hz
+  by_contra hne
+  exact FHTMS03.resonance_obstruction n (by omega) D hD (by rw [hv, zero_mul])
+
+end FHTMS08
+
+#print axioms FHTMS08.odd_initial
+#print axioms FHTMS08.even_step_positive
+#print axioms FHTMS08.even_positive_range
+#print axioms FHTMS08.odd_factor_positive
+#print axioms FHTMS08.odd_step_positive
+#print axioms FHTMS08.odd_positive_range
+#print axioms FHTMS08.odd_factor_nonzero
+#print axioms FHTMS08.odd_tail_nonzero
+#print axioms FHTMS08.even_tail_zero
+#print axioms FHTMS08.odd_tail_persistence
+#print axioms FHTMS08.joint_nontermination
+
+#print axioms FHTMS08.odd_coefficient_forced_zero
+#print axioms FHTMS08.dust_joint_selection
