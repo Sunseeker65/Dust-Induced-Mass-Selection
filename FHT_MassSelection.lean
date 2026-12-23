@@ -677,7 +677,7 @@ theorem odd_tail_nonzero (n j : ℕ) (d e : ℝ) (hj : 2 ≤ j) (hd : d ≠ 0)
   exact (mul_ne_zero (mul_ne_zero (by linarith) (odd_factor_nonzero n j)) hd) h.symm
 
 theorem even_tail_zero (n : ℕ) (c : ℕ → ℝ)
-    (h : ∀ j, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j) :
+    (h : ∀ j : ℕ, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j) :
     ∀ k : ℕ, c (n+1+k) = 0 := by
   intro k
   induction k with
@@ -692,7 +692,7 @@ theorem even_tail_zero (n : ℕ) (c : ℕ → ℝ)
     exact (mul_eq_zero.mp hh).resolve_left (by positivity)
 
 theorem odd_tail_persistence (n : ℕ) (hn : 1 ≤ n) (d : ℕ → ℝ) (hd : d (n+1) ≠ 0)
-    (h : ∀ j, n+1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j) :
+    (h : ∀ j : ℕ, n+1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j) :
     ∀ k : ℕ, d (n+1+k) ≠ 0 := by
   intro k
   induction k with
@@ -702,9 +702,9 @@ theorem odd_tail_persistence (n : ℕ) (hn : 1 ≤ n) (d : ℕ → ℝ) (hd : d 
 -- No simultaneous termination of the two normalized coefficient sequences.
 theorem joint_nontermination (n : ℕ) (hn : 1 ≤ n) (c d : ℕ → ℝ)
     (hc : 0 < c 0) (hd : d 1 = c 0/2)
-    (he : ∀ j, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j)
-    (ho : ∀ j, 1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*c j) :
-    ∀ j, 1 ≤ j → d j ≠ 0 := by
+    (he : ∀ j : ℕ, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j)
+    (ho : ∀ j : ℕ, 1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*c j) :
+    ∀ j : ℕ, 1 ≤ j → d j ≠ 0 := by
   have hp := odd_positive_range n c d (even_positive_range n c hc (fun j _ => he j)) (by linarith) (fun j hj _ => ho j hj)
   intro j hj
   by_cases hle : j ≤ n+1
@@ -714,15 +714,15 @@ theorem joint_nontermination (n : ℕ) (hn : 1 ≤ n) (c d : ℕ → ℝ)
         have hz := even_tail_zero n c he (i-(n+1))
         have hiq : n+1+(i-(n+1)) = i := by omega
         rw [hiq] at hz
-        simpa [hz] using ho i (by omega)) (j-(n+1))
+        simpa [hz] using ho i (show 1 ≤ i by omega)) (j-(n+1))
     have hje : n+1+(j-(n+1)) = j := by omega
     simpa [hje] using ht
 
 -- Remove the normalization of the odd coefficient by dividing by its nonzero value.
 theorem odd_coefficient_forced_zero (n : ℕ) (hn : 1 ≤ n) (c d : ℕ → ℝ) (v : ℝ)
     (hc : 0 < c 0) (hd : d 1 = v*c 0/2)
-    (he : ∀ j, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j)
-    (ho : ∀ j, 1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*v*c j)
+    (he : ∀ j : ℕ, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j)
+    (ho : ∀ j : ℕ, 1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*v*c j)
     (N : ℕ) (hN : 1 ≤ N) (hz : d N = 0) : v = 0 := by
   by_contra hv
   let f : ℕ → ℝ := fun j => d j / v
@@ -730,7 +730,7 @@ theorem odd_coefficient_forced_zero (n : ℕ) (hn : 1 ≤ n) (c d : ℕ → ℝ)
     dsimp [f]
     rw [hd]
     field_simp [hv]
-  have hh : ∀ j, 1 ≤ j → 4*(2*(j : ℝ)-1)*f (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*f j+(8*(j : ℝ)-2)*c j := by
+  have hh : ∀ j : ℕ, 1 ≤ j → 4*(2*(j : ℝ)-1)*f (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*f j+(8*(j : ℝ)-2)*c j := by
     intro j hj
     dsimp [f]
     field_simp [hv]
@@ -741,8 +741,8 @@ theorem odd_coefficient_forced_zero (n : ℕ) (hn : 1 ≤ n) (c d : ℕ → ℝ)
 -- Dust selection from the joint hierarchy, without a separate Frobenius hypothesis.
 theorem dust_joint_selection (n : ℕ) (hn : 1 ≤ n) (c d : ℕ → ℝ) (D : ℝ) (hD : D ≠ 0)
     (hc : 0 < c 0) (hd : d 1 = (-D*(n : ℝ)*((n : ℝ)-1)/4)*c 0/2)
-    (he : ∀ j, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j)
-    (ho : ∀ j, 1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*(-D*(n : ℝ)*((n : ℝ)-1)/4)*c j)
+    (he : ∀ j : ℕ, 2*((j : ℝ)+1)*c (j+1) = (2*(j : ℝ)+1)*((n : ℝ)*((n : ℝ)+1)-(j : ℝ)*((j : ℝ)+1))*c j)
+    (ho : ∀ j : ℕ, 1 ≤ j → 4*(2*(j : ℝ)-1)*d (j+1) = (2*(j : ℝ)-2)*(4*(n : ℝ)*((n : ℝ)+1)-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*d j+(8*(j : ℝ)-2)*(-D*(n : ℝ)*((n : ℝ)-1)/4)*c j)
     (N : ℕ) (hN : 1 ≤ N) (hz : d N = 0) : n = 1 := by
   have hv := odd_coefficient_forced_zero n hn c d _ hc hd he ho N hN hz
   by_contra hne
