@@ -434,8 +434,9 @@ theorem scalar_spectral_integral {q b c d : ℝ → ℝ} (t : ℝ)
     (hc : HasDerivAt c (d t) t)
     (hd : HasDerivAt d (4*q t*c t+2*deriv q t*b t) t) :
     HasDerivAt (fun s => c s^2-2*b s*d s+4*q s*b s^2) 0 t := by
-  exact (((hc.pow 2).sub (((hb.mul hd).const_mul 2))).add
-    ((hq.mul (hb.pow 2)).const_mul 4)).congr_deriv (by ring)
+  apply (((hc.pow 2).sub ((hb.const_mul 2).mul hd)).add
+    ((hq.const_mul 4).mul (hb.pow 2))).congr_deriv
+  norm_num <;> ring
 
 /-- Leading pole balance of the scalar third order invariant.
 For b ~ z^(-p), q ~ A*z^(-2), the indicial coefficient factors. -/
@@ -471,4 +472,3 @@ end FHTMS06
 #print axioms FHTMS06.scalar_pole_factor
 #print axioms FHTMS06.scalar_even_pole_strength
 #print axioms FHTMS06.miura_first_odd
-
