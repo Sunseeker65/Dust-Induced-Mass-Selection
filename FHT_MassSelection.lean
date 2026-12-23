@@ -346,3 +346,68 @@ end FHTMS04
 #print axioms FHTMS04.local_selection
 #print axioms FHTMS04.positive_mass_from_ratio
 #print axioms FHTMS04.bloch_norm_deriv
+
+namespace FHTMS05
+open FHTMS03 FHTMS04
+
+/-- Eliminate the leading coefficient sequences from the resonant recursion. -/
+theorem recursion_compatibility (n : ℕ) (hn : 0 < n) (v : ℝ)
+    (e o : ℕ → ℝ) (he0 : e 0 = 1) (ho0 : o 0 = 0)
+    (he : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j)
+    (ho : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) = o j + v * e j)
+    (hr : o (n-1) + v * e (n-1) = 0) : v = 0 := by
+  have heq := even_recursion_unique n e he0 he
+  have hoq := odd_recursion_unique n v e o heq ho0 ho
+  exact resonance_forces_odd_zero n hn v e o heq hoq hr
+
+/-- No compatible leading recursion at a higher integer dust mass. -/
+theorem dust_recursion_impossible (n : ℕ) (hn : 2 ≤ n) (D : ℝ) (hD : D ≠ 0)
+    (e o : ℕ → ℝ) (he0 : e 0 = 1) (ho0 : o 0 = 0)
+    (he : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j)
+    (ho : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) =
+      o j + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e j)
+    (hr : o (n-1) + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e (n-1) = 0) : False := by
+  have hz := recursion_compatibility n (by omega) (-D*(n : ℝ)*((n : ℝ)-1)/4)
+    e o he0 ho0 he ho hr
+  exact resonance_obstruction n hn D hD (by rw [hz, zero_mul])
+
+/-- Integer selection from compatibility, without assuming the odd coefficient vanishes. -/
+theorem integer_selection (n : ℕ) (hn : 0 < n) (D : ℝ) (hD : D ≠ 0)
+    (e o : ℕ → ℝ) (he0 : e 0 = 1) (ho0 : o 0 = 0)
+    (he : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j)
+    (ho : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) =
+      o j + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e j)
+    (hr : o (n-1) + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e (n-1) = 0) : n = 1 := by
+  by_contra h
+  exact dust_recursion_impossible n (by omega) D hD e o he0 ho0 he ho hr
+
+/-- The selected ratio yields a positive square-root mass. -/
+theorem selected_mass_sqrt (m lam : ℝ) (hl : 0 < lam)
+    (h : m / Real.sqrt lam = 1) : m = Real.sqrt lam := by
+  exact positive_mass_from_ratio m (Real.sqrt lam) (Real.sqrt_pos.2 hl) h
+
+/-- Local indicial and recursion assumptions imply the physical mass relation. -/
+theorem mass_from_recursion (m lam D : ℝ) (hl : 0 < lam) (hm : 0 < m)
+    (hD : D ≠ 0) (n : ℕ)
+    (hi : (m / Real.sqrt lam)*(m / Real.sqrt lam+1) = (n : ℝ)*((n : ℝ)+1))
+    (e o : ℕ → ℝ) (he0 : e 0 = 1) (ho0 : o 0 = 0)
+    (he : ∀ j, j < n → den n (2*(j+1)) * e (j+1) = e j)
+    (ho : ∀ j, j+1 < n → den n (2*(j+1)+1) * o (j+1) =
+      o j + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e j)
+    (hr : o (n-1) + (-D*(n : ℝ)*((n : ℝ)-1)/4) * e (n-1) = 0) :
+    m = Real.sqrt lam := by
+  have hp : 0 < m / Real.sqrt lam := div_pos hm (Real.sqrt_pos.2 hl)
+  have hratio := indicial_integer (m / Real.sqrt lam) n hp hi
+  have hnreal : (0 : ℝ) < (n : ℝ) := by rw [← hratio]; exact hp
+  have hn : 0 < n := by exact_mod_cast hnreal
+  have h1 := integer_selection n hn D hD e o he0 ho0 he ho hr
+  apply selected_mass_sqrt m lam hl
+  simpa [h1] using hratio
+
+end FHTMS05
+
+#print axioms FHTMS05.recursion_compatibility
+#print axioms FHTMS05.dust_recursion_impossible
+#print axioms FHTMS05.integer_selection
+#print axioms FHTMS05.selected_mass_sqrt
+#print axioms FHTMS05.mass_from_recursion
