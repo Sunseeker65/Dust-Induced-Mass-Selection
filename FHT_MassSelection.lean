@@ -764,3 +764,124 @@ end FHTMS08
 
 #print axioms FHTMS08.odd_coefficient_forced_zero
 #print axioms FHTMS08.dust_joint_selection
+
+namespace FHTMS09
+
+-- Coefficient operator for -b''' + 4 q b' + 2 q' b.
+-- q has coefficients A, 0, U, v at exponents -2,-1,0,1.
+-- b has coefficients c,x,y,d at exponents -p through -p+3.
+def jetRHS (p A U v c x y d : ℝ) : ℝ × ℝ × ℝ × ℝ :=
+  (p*(p+1)*(p+2)*c-4*A*p*c-4*A*c,
+   (p-1)*p*(p+1)*x-4*A*(p-1)*x-4*A*x,
+   (p-2)*(p-1)*p*y-4*A*(p-2)*y-4*A*y-4*U*p*c,
+   (p-3)*(p-2)*(p-1)*d-4*A*(p-3)*d-4*A*d-4*U*(p-1)*x+(2-4*p)*v*c)
+
+theorem jet_even (p A U v c x y d : ℝ) :
+    (jetRHS p A U v c x y d).1 = (p+1)*(p*(p+2)-4*A)*c := by
+  unfold jetRHS
+  ring
+
+theorem jet_first_gap (p A U v c x y d : ℝ) :
+    (jetRHS p A U v c x y d).2.1 = p*((p-1)*(p+1)-4*A)*x := by
+  unfold jetRHS
+  ring
+
+theorem jet_odd (p A U v c y d : ℝ) :
+    (jetRHS p A U v c 0 y d).2.2.2 =
+      (p-2)*((p-3)*(p-1)-4*A)*d+(2-4*p)*v*c := by
+  unfold jetRHS
+  ring
+
+-- Finite stationary hierarchy on four Laurent coefficients.
+structure StationaryJet (A U v : ℝ) where
+  c : ℕ → ℝ
+  x : ℕ → ℝ
+  y : ℕ → ℝ
+  d : ℕ → ℝ
+  leading : c 0 = 1
+  gap : x 0 = 0
+  odd : d 0 = 0
+  balance : ∀ j : ℕ,
+    let R := jetRHS (2*(j : ℝ)) A U v (c j) (x j) (y j) (d j)
+    -8*((j : ℝ)+1)*c (j+1) = R.1 ∧
+    -4*(2*(j : ℝ)+1)*x (j+1) = R.2.1 ∧
+    -4*(2*(j : ℝ)-1)*d (j+1) = R.2.2.2
+  finite : ∃ N : ℕ, 1 ≤ N ∧ c N = 0 ∧ d N = 0
+
+theorem stationary_gap {A U v : ℝ} (s : StationaryJet A U v) : ∀ j, s.x j = 0 := by
+  intro j
+  induction j with
+  | zero => exact s.gap
+  | succ j ih =>
+    have h := (s.balance j).2.1
+    rw [jet_first_gap, ih, mul_zero] at h
+    have hn : -4*(2*(j : ℝ)+1) ≠ 0 := by
+      have hj : 0 ≤ (j : ℝ) := by positivity
+      linarith
+    exact (mul_eq_zero.mp h).resolve_left hn
+
+theorem stationary_even {A U v : ℝ} (s : StationaryJet A U v) (j : ℕ) :
+    2*((j : ℝ)+1)*s.c (j+1) = (2*(j : ℝ)+1)*(A-(j : ℝ)*((j : ℝ)+1))*s.c j := by
+  have h := (s.balance j).1
+  rw [jet_even] at h
+  linear_combination -h / 4
+
+theorem stationary_odd {A U v : ℝ} (s : StationaryJet A U v) (j : ℕ) :
+    4*(2*(j : ℝ)-1)*s.d (j+1) = (2*(j : ℝ)-2)*(4*A-(2*(j : ℝ)-3)*(2*(j : ℝ)-1))*s.d j+(8*(j : ℝ)-2)*v*s.c j := by
+  have h := (s.balance j).2.2
+  rw [stationary_gap s j, jet_odd] at h
+  linear_combination -h
+
+theorem stationary_initial {A U v : ℝ} (s : StationaryJet A U v) : s.d 1 = v*s.c 0/2 := by
+  have h := stationary_odd s 0
+  norm_num [s.odd] at h
+  linarith
+
+theorem stationary_integer (r U v : ℝ) (hr : 0 < r) (s : StationaryJet (r*(r+1)) U v) :
+    ∃ n : ℕ, 0 < n ∧ r = (n : ℝ) := by
+  obtain ⟨N,hN,hc,hd⟩ := s.finite
+  let c : ℕ → ℂ := fun j => (s.c j : ℂ)
+  have h0 : c 0 ≠ 0 := by simp [c, s.leading]
+  have hz : c (N-1+1) = 0 := by
+    have he : N-1+1 = N := by omega
+    simp [c, he, hc]
+  have hrec : ∀ j ≤ N-1, 2*((j : ℂ)+1)*c (j+1) =
+      (2*(j : ℂ)+1)*((r : ℂ)*((r : ℂ)+1)-(j : ℂ)*((j : ℂ)+1))*c j := by
+    intro j _
+    dsimp [c]
+    exact_mod_cast stationary_even s j
+  obtain ⟨n,_,hn,he⟩ := FHTMS07.hierarchy_positive_mass r hr c (N-1) h0 hz hrec
+  exact ⟨n,hn,he⟩
+
+theorem stationary_odd_zero (n : ℕ) (hn : 0 < n) (U v : ℝ)
+    (s : StationaryJet ((n : ℝ)*((n : ℝ)+1)) U v) : v = 0 := by
+  obtain ⟨N,hN,hc,hd⟩ := s.finite
+  refine FHTMS08.odd_coefficient_forced_zero n hn s.c s.d v ?_ ?_ ?_ ?_ N hN hd
+  · rw [s.leading]; norm_num
+  · exact stationary_initial s
+  · exact stationary_even s
+  · intro j _; exact stationary_odd s j
+
+theorem stationary_dust_selection (r U D : ℝ) (hr : 0 < r) (hD : D ≠ 0)
+    (s : StationaryJet (r*(r+1)) U (-D*r*(r-1)/4)) : r = 1 := by
+  obtain ⟨n,hn,he⟩ := stationary_integer r U _ hr s
+  rw [he] at s
+  have hv := stationary_odd_zero n hn U _ s
+  rw [he]
+  have hnr : (0 : ℝ) < n := by exact_mod_cast hn
+  have hp : -D*(n : ℝ)*((n : ℝ)-1) = 0 := by linarith
+  have hz := (mul_eq_zero.mp hp).resolve_left (mul_ne_zero (neg_ne_zero.mpr hD) (ne_of_gt hnr))
+  linarith
+
+end FHTMS09
+
+#print axioms FHTMS09.jet_even
+#print axioms FHTMS09.jet_first_gap
+#print axioms FHTMS09.jet_odd
+#print axioms FHTMS09.stationary_gap
+#print axioms FHTMS09.stationary_even
+#print axioms FHTMS09.stationary_odd
+#print axioms FHTMS09.stationary_initial
+#print axioms FHTMS09.stationary_integer
+#print axioms FHTMS09.stationary_odd_zero
+#print axioms FHTMS09.stationary_dust_selection
