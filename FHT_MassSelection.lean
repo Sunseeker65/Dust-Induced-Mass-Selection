@@ -436,7 +436,7 @@ theorem scalar_spectral_integral {q b c d : ℝ → ℝ} (t : ℝ)
     HasDerivAt (fun s => c s^2-2*b s*d s+4*q s*b s^2) 0 t := by
   apply (((hc.pow 2).sub ((hb.const_mul 2).mul hd)).add
     ((hq.const_mul 4).mul (hb.pow 2))).congr_deriv
-  norm_num <;> ring
+  norm_num; ring
 
 /-- Leading pole balance of the scalar third order invariant.
 For b ~ z^(-p), q ~ A*z^(-2), the indicial coefficient factors. -/
@@ -472,3 +472,128 @@ end FHTMS06
 #print axioms FHTMS06.scalar_pole_factor
 #print axioms FHTMS06.scalar_even_pole_strength
 #print axioms FHTMS06.miura_first_odd
+
+namespace FHTMS07
+
+-- Leading Laurent coefficients of the stationary scalar hierarchy.
+-- The coefficient extraction from analytic functions is a separate obligation.
+theorem hierarchy_balance (j A c d : ℂ)
+    (h : -8*(j+1)*d =
+      (2*j)*(2*j+1)*(2*j+2)*c-8*A*j*c-4*A*c) :
+    2*(j+1)*d = (2*j+1)*(A-j*(j+1))*c := by
+  linear_combination -h / 4
+
+theorem hierarchy_factor_nonzero (j : ℕ) : (2*(j : ℂ)+1) ≠ 0 := by
+  intro h
+  have hr := congrArg Complex.re h
+  simp at hr
+  have hn : 0 ≤ (j : ℝ) := by positivity
+  linarith
+
+theorem hierarchy_den_nonzero (j : ℕ) : (2*((j : ℂ)+1)) ≠ 0 := by
+  intro h
+  have hr := congrArg Complex.re h
+  simp at hr
+  have hn : 0 ≤ (j : ℝ) := by positivity
+  linarith
+
+theorem hierarchy_step_nonzero (A : ℂ) (c : ℕ → ℂ) (j : ℕ)
+    (hc : c j ≠ 0) (hA : A ≠ (j : ℂ)*((j : ℂ)+1))
+    (h : 2*((j : ℂ)+1)*c (j+1) =
+      (2*(j : ℂ)+1)*(A-(j : ℂ)*((j : ℂ)+1))*c j) : c (j+1) ≠ 0 := by
+  intro hz
+  rw [hz, mul_zero] at h
+  exact (mul_ne_zero (mul_ne_zero (hierarchy_factor_nonzero j) (sub_ne_zero.mpr hA)) hc) h.symm
+
+theorem hierarchy_nonvanishing (A : ℂ) (c : ℕ → ℂ) (N : ℕ)
+    (h0 : c 0 ≠ 0)
+    (hA : ∀ j < N, A ≠ (j : ℂ)*((j : ℂ)+1))
+    (h : ∀ j < N, 2*((j : ℂ)+1)*c (j+1) =
+      (2*(j : ℂ)+1)*(A-(j : ℂ)*((j : ℂ)+1))*c j) : c N ≠ 0 := by
+  induction N with
+  | zero => exact h0
+  | succ N ih =>
+    exact hierarchy_step_nonzero A c N
+      (ih (fun j hj => hA j (by omega)) (fun j hj => h j (by omega)))
+      (hA N (by omega)) (h N (by omega))
+
+-- Termination of the leading coefficient hierarchy forces an integer index.
+theorem hierarchy_termination (A : ℂ) (c : ℕ → ℂ) (N : ℕ)
+    (h0 : c 0 ≠ 0) (hz : c (N+1) = 0)
+    (h : ∀ j ≤ N, 2*((j : ℂ)+1)*c (j+1) =
+      (2*(j : ℂ)+1)*(A-(j : ℂ)*((j : ℂ)+1))*c j) :
+    ∃ j : ℕ, j ≤ N ∧ A = (j : ℂ)*((j : ℂ)+1) := by
+  by_contra hn
+  apply hierarchy_nonvanishing A c (N+1) h0
+    (fun j hj he => hn ⟨j, by omega, he⟩) (fun j hj => h j (by omega))
+  exact hz
+
+theorem hierarchy_positive_mass (r : ℝ) (hr : 0 < r) (c : ℕ → ℂ) (N : ℕ)
+    (h0 : c 0 ≠ 0) (hz : c (N+1) = 0)
+    (h : ∀ j ≤ N, 2*((j : ℂ)+1)*c (j+1) =
+      (2*(j : ℂ)+1)*((r : ℂ)*((r : ℂ)+1)-(j : ℂ)*((j : ℂ)+1))*c j) :
+    ∃ j : ℕ, j ≤ N ∧ 0 < j ∧ r = (j : ℝ) := by
+  obtain ⟨j, hj, he⟩ := hierarchy_termination ((r : ℂ)*((r : ℂ)+1)) c N h0 hz h
+  have hre := congrArg Complex.re he
+  simp [Complex.mul_re] at hre
+  have hratio := FHTMS04.indicial_integer r j hr hre
+  refine ⟨j, hj, ?_, hratio⟩
+  by_contra hn
+  have hj0 : j = 0 := by omega
+  simp [hj0] at hratio
+  linarith
+
+-- Symmetric square of the scalar equation and its conserved Wronskian.
+theorem symmetric_square_second (q u v du dv : ℂ) :
+    q*u*v+2*du*dv+u*(q*v) = 2*q*(u*v)+2*du*dv := by ring
+
+theorem symmetric_square_third (q dq u v du dv : ℂ) :
+    2*dq*u*v+2*q*du*v+2*q*u*dv+2*(q*u)*dv+2*du*(q*v) =
+    4*q*(du*v+u*dv)+2*dq*(u*v) := by ring
+
+theorem symmetric_square_integral (q u v du dv : ℂ) :
+    (du*v+u*dv)^2-2*(u*v)*(2*q*(u*v)+2*du*dv)+4*q*(u*v)^2 =
+    (du*v-u*dv)^2 := by ring
+
+theorem wronskian_derivative (q u v du dv : ℂ) :
+    (q*u)*v+du*dv-du*dv-u*(q*v) = 0 := by ring
+
+theorem complex_spectral_integral (q dq b c d : ℂ) :
+    2*c*d-2*c*d-2*b*(4*q*c+2*dq*b)+4*dq*b^2+8*q*b*c = 0 := by ring
+
+-- The leading coefficient of a polynomial invariant cannot disappear
+-- before a triangular pole strength is reached.
+theorem hierarchy_first_zero (A : ℂ) (c : ℕ → ℂ) (j : ℕ)
+    (hc : c j ≠ 0) (hz : c (j+1) = 0)
+    (h : 2*((j : ℂ)+1)*c (j+1) =
+      (2*(j : ℂ)+1)*(A-(j : ℂ)*((j : ℂ)+1))*c j) :
+    A = (j : ℂ)*((j : ℂ)+1) := by
+  by_contra hn
+  exact hierarchy_step_nonzero A c j hc hn h hz
+
+-- Elimination of the matrix entries without division by the spectral parameter.
+theorem dirac_commutator_scalar (M V W k a b c B C E : ℂ)
+    (h1 : B = -2*Complex.I*M*b-2*k*a)
+    (h2 : C = -2*Complex.I*V*b-2*Complex.I*M*B-2*k^2*(c+b))
+    (h3 : E = -2*Complex.I*W*b-4*Complex.I*V*B-2*Complex.I*M*C-
+      2*k^2*(2*Complex.I*M*(c-b)-4*k*a)) :
+    E = 4*(-k^2-M^2-Complex.I*V)*B+2*(-2*M*V-Complex.I*W)*b := by
+  linear_combination h3 - 2*Complex.I*M*h2 + 4*k^2*h1 +
+    (4*M*V*b+4*M^2*B)*Complex.I_sq
+
+end FHTMS07
+
+#print axioms FHTMS07.hierarchy_balance
+#print axioms FHTMS07.hierarchy_factor_nonzero
+#print axioms FHTMS07.hierarchy_den_nonzero
+#print axioms FHTMS07.hierarchy_step_nonzero
+#print axioms FHTMS07.hierarchy_nonvanishing
+#print axioms FHTMS07.hierarchy_termination
+#print axioms FHTMS07.hierarchy_positive_mass
+#print axioms FHTMS07.symmetric_square_second
+#print axioms FHTMS07.symmetric_square_third
+#print axioms FHTMS07.symmetric_square_integral
+#print axioms FHTMS07.wronskian_derivative
+#print axioms FHTMS07.complex_spectral_integral
+#print axioms FHTMS07.hierarchy_first_zero
+#print axioms FHTMS07.dirac_commutator_scalar
