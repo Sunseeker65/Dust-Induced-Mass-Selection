@@ -1803,7 +1803,7 @@ theorem lower_derivative {M P Q R : ℂ → ℂ} (k t V : ℂ)
   rw [hf]
   exact hh.congr_deriv (by
     rw [← lower_balance]
-    norm_num <;> ring)
+    norm_num; ring)
 
 set_option maxHeartbeats 2000000 in
 theorem scalar_nontrivial {M P Q R V : ℂ → ℂ} (k : ℂ) (hk : k ≠ 0)
@@ -1836,8 +1836,14 @@ theorem scalar_third_derivative {M P Q R V : ℂ → ℂ} (k t W : ℂ)
   have hq : HasDerivAt (fun z => potential k (M z) (V z))
       (-2*M t*V t-Complex.I*W) t := by
     unfold potential
-    exact (((hM.pow 2).const_sub (-k^2)).sub (hV.const_mul Complex.I)).congr_deriv (by norm_num; ring)
-  exact FHTMS10.companion_third t (upper_derivative k t hQ hR)
+    exact (((hM.pow 2).const_sub (-k^2)).sub (hV.const_mul Complex.I)).congr_deriv (by norm_num)
+  exact FHTMS10.companion_third
+    (a := fun z => diagonal k (M z) (P z) (Q z) (R z))
+    (b := fun z => upper (Q z) (R z))
+    (c := fun z => lower k (M z) (P z) (Q z) (R z))
+    (q := fun z => potential k (M z) (V z))
+    (Q := fun _ => -2*M t*V t-Complex.I*W)
+    t (upper_derivative k t hQ hR)
     (lower_derivative k t (V t) hM hP hQ hR) hq
 
 end FHTMS26
@@ -1869,7 +1875,7 @@ theorem trunc_coeff (a : ℕ → ℂ) (N s : ℕ) :
         simp
       · have hs : ¬ s < N+1 := by omega
         have hn : N ≠ s := Ne.symm he
-        simp [h, hs, he, hn]
+        simp [h, hs, hn]
 
 -- A polynomial identity at every finite cutoff implies the coefficient law.
 theorem coefficient_from_truncations (a b : ℕ → ℂ)
