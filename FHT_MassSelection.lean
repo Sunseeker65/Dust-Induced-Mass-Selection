@@ -1780,3 +1780,115 @@ end FHTMS24
 #print axioms FHTMS24.row_odd
 #print axioms FHTMS24.row_initial_odd
 #print axioms FHTMS24.laurent_selection
+
+namespace FHTMS26
+open FHTMS22
+
+set_option maxHeartbeats 2000000 in
+theorem lower_derivative {M P Q R : ℂ → ℂ} (k t V : ℂ)
+    (hM : HasDerivAt M V t) (hP : HasDerivAt P (-2*k*Q t) t)
+    (hQ : HasDerivAt Q (2*k*P t-2*M t*R t) t)
+    (hR : HasDerivAt R (2*M t*Q t) t) :
+    HasDerivAt (fun z => lower k (M z) (P z) (Q z) (R z))
+      (2*potential k (M t) V*diagonal k (M t) (P t) (Q t) (R t)) t := by
+  have hb := upper_derivative k t hQ hR
+  have hh := (((hQ.neg.sub (hR.const_mul Complex.I)).const_mul (k^2)).sub
+    ((hM.mul hP).const_mul (2*Complex.I*k))).add ((hM.pow 2).mul hb)
+  have hf : (fun z => lower k (M z) (P z) (Q z) (R z)) =
+      (fun z => k^2*(-Q z-Complex.I*R z)-2*Complex.I*k*(M z*P z)+
+        (M z)^2*upper (Q z) (R z)) := by
+    funext z
+    unfold lower
+    ring
+  rw [hf]
+  exact hh.congr_deriv (by
+    rw [← lower_balance]
+    ring)
+
+set_option maxHeartbeats 2000000 in
+theorem scalar_nontrivial {M P Q R V : ℂ → ℂ} (k : ℂ) (hk : k ≠ 0)
+    (hM : ∀ t, HasDerivAt M (V t) t)
+    (hP : ∀ t, HasDerivAt P (-2*k*Q t) t)
+    (hQ : ∀ t, HasDerivAt Q (2*k*P t-2*M t*R t) t)
+    (hR : ∀ t, HasDerivAt R (2*M t*Q t) t)
+    (hb : (fun z => upper (Q z) (R z)) = 0) :
+    ∀ t, P t = 0 ∧ Q t = 0 ∧ R t = 0 := by
+  have hh := FHTMS10.companion_nontrivial
+    (a := fun z => diagonal k (M z) (P z) (Q z) (R z))
+    (c := fun z => lower k (M z) (P z) (Q z) (R z))
+    (q := fun z => potential k (M z) (V z)) hb
+    (fun t => upper_derivative k t (hQ t) (hR t))
+    (fun t => diagonal_derivative k t (V t) (hM t) (hP t) (hQ t) (hR t))
+  intro t
+  exact companion_injective k (M t) (P t) (Q t) (R t)
+    (congrFun hb t) (congrFun hh.1 t) (congrFun hh.2 t)
+
+set_option maxHeartbeats 2000000 in
+theorem scalar_third_derivative {M P Q R V : ℂ → ℂ} (k t W : ℂ)
+    (hM : HasDerivAt M (V t) t) (hV : HasDerivAt V W t)
+    (hP : HasDerivAt P (-2*k*Q t) t)
+    (hQ : HasDerivAt Q (2*k*P t-2*M t*R t) t)
+    (hR : HasDerivAt R (2*M t*Q t) t) :
+    HasDerivAt (fun z => 2*potential k (M z) (V z)*upper (Q z) (R z)-
+      2*lower k (M z) (P z) (Q z) (R z))
+      (4*potential k (M t) (V t)*(-2*diagonal k (M t) (P t) (Q t) (R t))+
+       2*(-2*M t*V t-Complex.I*W)*upper (Q t) (R t)) t := by
+  have hq : HasDerivAt (fun z => potential k (M z) (V z))
+      (-2*M t*V t-Complex.I*W) t := by
+    unfold potential
+    exact (((hM.pow 2).const_sub (-k^2)).sub (hV.const_mul Complex.I)).congr_deriv (by ring)
+  exact FHTMS10.companion_third t (upper_derivative k t hQ hR)
+    (lower_derivative k t (V t) hM hP hQ hR) hq
+
+end FHTMS26
+#print axioms FHTMS26.lower_derivative
+#print axioms FHTMS26.scalar_nontrivial
+#print axioms FHTMS26.scalar_third_derivative
+
+namespace FHTMS27
+open Polynomial
+
+-- Finite Taylor truncations retain each coefficient below the cutoff.
+def trunc (a : ℕ → ℂ) (N : ℕ) : Polynomial ℂ :=
+  ∑ i ∈ Finset.range N, monomial i (a i)
+
+theorem trunc_coeff (a : ℕ → ℂ) (N s : ℕ) :
+    (trunc a N).coeff s = if s < N then a s else 0 := by
+  induction N with
+  | zero => simp [trunc]
+  | succ N ih =>
+    rw [trunc, Finset.sum_range_succ, coeff_add]
+    change (trunc a N).coeff s + (monomial N (a N)).coeff s = _
+    rw [ih, coeff_monomial]
+    by_cases h : s < N
+    · have hne : N ≠ s := by omega
+      have hs : s < N+1 := by omega
+      simp_all
+    · by_cases he : s = N
+      · subst s
+        simp
+      · have hs : ¬ s < N+1 := by omega
+        simp_all
+
+-- A polynomial identity at every finite cutoff implies the coefficient law.
+theorem coefficient_from_truncations (a b : ℕ → ℂ)
+    (h : ∀ N, trunc a N = trunc b N) : a = b := by
+  funext s
+  have hh := congrArg (fun p : Polynomial ℂ => p.coeff s) (h (s+1))
+  simpa only [trunc_coeff, Nat.lt_succ_self, if_true] using hh
+
+theorem rows_from_truncations (q : ℕ → ℂ) (b : ℕ → ℕ → ℂ)
+    (h0 : b 0 0 = 1) (h1 : b 0 1 = 0) (h3 : b 0 3 = 0)
+    (ht : ∃ N : ℕ, 1 ≤ N ∧ b N 0 = 0 ∧ b N 3 = 0)
+    (h : ∀ j N : ℕ,
+      trunc (fun s => 4*((s : ℂ)-2*((j : ℂ)+1))*b (j+1) s) N =
+      trunc (FHTMS24.rhs (2*(j : ℂ)) q (b j)) N) :
+    Nonempty (FHTMS24.LaurentRows q) := by
+  refine ⟨⟨b,h0,h1,h3,?_,ht⟩⟩
+  intro j s
+  exact congrFun (coefficient_from_truncations _ _ (h j)) s
+
+end FHTMS27
+#print axioms FHTMS27.trunc_coeff
+#print axioms FHTMS27.coefficient_from_truncations
+#print axioms FHTMS27.rows_from_truncations
