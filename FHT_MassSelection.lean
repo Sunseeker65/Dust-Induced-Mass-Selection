@@ -923,8 +923,12 @@ theorem companion_third {a b c q Q : ℂ → ℂ} (t : ℂ)
     HasDerivAt (fun z => 2*q z*b z-2*c z)
       (4*q t*(-2*a t)+2*Q t*b t) t := by
   have hd := ((hq.mul hb).const_mul (2 : ℂ)).sub (hc.const_mul (2 : ℂ))
-  apply hd.congr_deriv
-  ring
+  have hf : (fun z : ℂ => 2*q z*b z-2*c z) =
+      (fun z : ℂ => 2*(q z*b z)-2*c z) := by
+    funext z
+    ring
+  rw [hf]
+  exact hd.congr_deriv (by ring)
 
 theorem companion_nontrivial {a b c q : ℂ → ℂ}
     (hb : b = 0) (h1 : ∀ t, HasDerivAt b (-2*a t) t)
