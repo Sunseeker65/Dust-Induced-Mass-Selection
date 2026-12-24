@@ -1367,3 +1367,197 @@ end FHTMS15
 #print axioms FHTMS15.uniform_to_sample
 #print axioms FHTMS15.uniform_geometric_torus
 #print axioms FHTMS15.smooth_difference_wavefront
+
+namespace FHTMS16
+open Filter Topology
+set_option maxHeartbeats 2000000
+
+theorem complex_local_primitive (g : ℂ → ℂ) (z : ℂ) (hg : AnalyticAt ℂ g z) :
+    ∃ F : ℂ → ℂ, AnalyticAt ℂ F z ∧ F z=0 ∧ ∀ᶠ w in 𝓝 z, HasDerivAt F (g w) w := by
+  have hd : ∀ᶠ w in 𝓝 z, DifferentiableAt ℂ g w :=
+    (Complex.analyticAt_iff_eventually_differentiableAt).1 hg
+  obtain ⟨ε,hε,hball⟩ := Metric.mem_nhds_iff.1 hd
+  have hdiff : DifferentiableOn ℂ g (Metric.ball z ε) := fun w hw => (hball hw).differentiableWithinAt
+  obtain ⟨F,hF⟩ := hdiff.isExactOn_ball
+  have hFa : AnalyticAt ℂ F z := (Complex.analyticAt_iff_eventually_differentiableAt).2 (by
+    filter_upwards [Metric.ball_mem_nhds z hε] with w hw
+    exact (hF w hw).differentiableAt)
+  refine ⟨fun w => F w-F z,hFa.sub analyticAt_const,sub_self _,?_⟩
+  filter_upwards [Metric.ball_mem_nhds z hε] with w hw
+  exact (hF w hw).sub_const (F z)
+
+/-- The actual local analytic inverse, with both inverse identities. -/
+theorem complex_local_inverse (F : ℂ → ℂ) (z : ℂ) (hF : AnalyticAt ℂ F z) (hd : deriv F z≠0) :
+    ∃ A : ℂ → ℂ, AnalyticAt ℂ A (F z) ∧ A (F z)=z ∧
+      (∀ᶠ x in 𝓝 z, A (F x)=x) ∧ (∀ᶠ w in 𝓝 (F z), F (A w)=w) := by
+  have hs : HasStrictDerivAt F (deriv F z) z := by
+    exact (show ContDiffAt ℂ 1 F z from hF.contDiffAt).hasStrictDerivAt hF.differentiableAt.hasDerivAt (by norm_num)
+  let e := ContinuousLinearEquiv.unitsEquivAut ℂ (Units.mk0 (deriv F z) hd)
+  have hf : HasStrictFDerivAt F (e : ℂ →L[ℂ] ℂ) z := by
+    exact hs.hasStrictFDerivAt
+  let H := hf.toOpenPartialHomeomorph F
+  have hz : z ∈ H.source := hf.mem_toOpenPartialHomeomorph_source
+  have hH : (H : ℂ → ℂ) = F := by rfl
+  have hFa : AnalyticAt ℂ (H : ℂ → ℂ) z := by rw [hH]; exact hF
+  have hder : fderiv ℂ (H : ℂ → ℂ) z = (e : ℂ →L[ℂ] ℂ) := by rw [hH]; exact hf.hasFDerivAt.fderiv
+  have hA : AnalyticAt ℂ (H.symm : ℂ → ℂ) (F z) := by
+    have hh : AnalyticAt ℂ (H.symm : ℂ → ℂ) (H z) := by
+      exact H.analyticAt_symm' hz hFa hder
+    simpa only [hH] using hh
+  let A : ℂ → ℂ := H.symm
+  have hl : ∀ᶠ x in 𝓝 z, A (F x) = x := hf.eventually_left_inverse
+  have hr : ∀ᶠ w in 𝓝 (F z), F (A w) = w := hf.eventually_right_inverse
+  have hAt : A (F z) = z := H.left_inv hz
+  exact ⟨A, hA, hAt, hl, hr⟩
+
+/-- A square root germ with a prescribed nonzero initial value. -/
+theorem complex_local_square_root (g : ℂ → ℂ) (z r : ℂ) (hg : AnalyticAt ℂ g z)
+    (hr : r≠0) (hval : r^2=g z) :
+    ∃ R : ℂ → ℂ, AnalyticAt ℂ R z ∧ R z=r ∧ (∀ᶠ w in 𝓝 z, (R w)^2=g w) := by
+  let F := fun w : ℂ => w^2
+  have hFa : AnalyticAt ℂ F r := analyticAt_id.pow 2
+  have hFd : HasDerivAt F (2*r) r := ((hasDerivAt_id r).pow 2).congr_deriv (by simp)
+  have hn : deriv F r≠0 := by rw [hFd.deriv]; exact mul_ne_zero (by norm_num) hr
+  obtain ⟨A,hA,hA0,_,hR⟩ := complex_local_inverse F r hFa hn
+  have he : F r=g z := hval
+  rw [he] at hA hA0 hR
+  refine ⟨fun w => A (g w),hA.comp hg,hA0,?_⟩
+  exact hg.continuousAt.tendsto.eventually hR
+
+/-- Transfer equality of germs to equality of germs at every nearby point. -/
+theorem complex_eventually_local_eq (f g : ℂ → ℂ) (z : ℂ) (h : f =ᶠ[𝓝 z] g) :
+    ∀ᶠ w in 𝓝 z, f =ᶠ[𝓝 w] g := by
+  obtain ⟨ε,hε,hball⟩ := Metric.mem_nhds_iff.1 h
+  filter_upwards [Metric.ball_mem_nhds z hε] with w hw
+  filter_upwards [Metric.isOpen_ball.mem_nhds hw] with x hx
+  exact hball hx
+
+/-- Differentiate a square-root identity in a whole neighbourhood, not only at its centre. -/
+theorem complex_square_root_jet (R g d : ℂ → ℂ) (z : ℂ) (hR : AnalyticAt ℂ R z) (hr : R z≠0)
+    (hs : (fun w => (R w)^2) =ᶠ[𝓝 z] g) (hd : ∀ᶠ w in 𝓝 z, HasDerivAt g (d w) w) :
+    ∀ᶠ w in 𝓝 z, HasDerivAt R (d w/(2*R w)) w := by
+  have hRd := (Complex.analyticAt_iff_eventually_differentiableAt).1 hR
+  have hn : ∀ᶠ w in 𝓝 z, R w≠0 := hR.continuousAt.eventually_ne hr
+  filter_upwards [hRd,hn,complex_eventually_local_eq (fun w => (R w)^2) g z hs,hd] with w hw hn' he hd'
+  have hD : HasDerivAt R (deriv R w) w := hw.hasDerivAt
+  have hpow : HasDerivAt (fun x => (R x)^2) (2*R w*deriv R w) w := (hD.pow 2).congr_deriv (by simp)
+  have hpow' := hpow.congr_of_eventuallyEq he.symm
+  have hEq : 2*R w*deriv R w=d w := hpow'.unique hd'
+  apply hD.congr_deriv
+  apply (eq_div_iff (mul_ne_zero (by norm_num) hn')).2
+  calc
+    deriv R w*(2*R w)=2*R w*deriv R w := by ring
+    _=d w := hEq
+
+/-- Construct a local analytic reciprocal crossing from v0² = -L. -/
+theorem reciprocal_crossing (C D K L v0 : ℂ) (hv0 : v0≠0) (hC : v0^2= -L) :
+    ∃ A V : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ V 0 ∧ A 0=0 ∧ V 0=v0 ∧
+      (∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt A (V z) z ∧
+        HasDerivAt V (2*C*(A z)^3+3*D/2*(A z)^2-K*A z) z ∧ (V z)^2=C*(A z)^4+D*(A z)^3-K*(A z)^2-L) := by
+  let g := fun w : ℂ => C*w^4+D*w^3-K*w^2-L
+  have hg : AnalyticAt ℂ g 0 := (((analyticAt_const.mul (analyticAt_id.pow 4)).add (analyticAt_const.mul (analyticAt_id.pow 3))).sub (analyticAt_const.mul (analyticAt_id.pow 2))).sub analyticAt_const
+  have hval : v0^2=g 0 := by simpa [g] using hC
+  obtain ⟨R,hR,hR0,hRs⟩ := complex_local_square_root g 0 v0 hg hv0 hval
+  have hRn : R 0≠0 := by rw [hR0]; exact hv0
+  have hRi : AnalyticAt ℂ (fun w => (R w)⁻¹) 0 := hR.inv hRn
+  obtain ⟨F,hFa,hF0,hF'⟩ := complex_local_primitive (fun w => (R w)⁻¹) 0 hRi
+  have hF00 := Filter.Eventually.self_of_nhds hF'
+  have hd : deriv F 0≠0 := by rw [hF00.deriv]; exact inv_ne_zero hRn
+  obtain ⟨A,hA,hA0,_,hAr⟩ := complex_local_inverse F 0 hFa hd
+  rw [hF0] at hA hA0 hAr
+  let V := fun z => R (A z)
+  have hRa : AnalyticAt ℂ R (A 0) := by rwa [hA0]
+  have hVa : AnalyticAt ℂ V 0 := hRa.comp hA
+  have hA' := (Complex.analyticAt_iff_eventually_differentiableAt).1 hA
+  have hAt : Tendsto A (𝓝 (0:ℂ)) (𝓝 (0:ℂ)) := by simpa [hA0] using hA.continuousAt.tendsto
+  have hFn : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt F (V z)⁻¹ (A z) := hAt.eventually hF'
+  have hV0 : V 0=v0 := by simp [V,hA0,hR0]
+  have hVn : ∀ᶠ z in 𝓝 (0:ℂ), V z≠0 := hVa.continuousAt.eventually_ne (by rw [hV0]; exact hv0)
+  have hAe : (fun z => F (A z)) =ᶠ[𝓝 (0:ℂ)] id := hAr
+  have hAder : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt A (V z) z := by
+    filter_upwards [hA',hFn,hVn,complex_eventually_local_eq (fun z => F (A z)) id 0 hAe] with z hz hf hn he
+    have ha := hz.hasDerivAt
+    have hcomp := hf.comp z ha
+    have hi := hcomp.congr_of_eventuallyEq he.symm
+    have heq := hi.unique (hasDerivAt_id z)
+    apply ha.congr_deriv
+    calc
+      deriv A z=V z*((V z)⁻¹*deriv A z) := by rw [← mul_assoc,mul_inv_cancel₀ hn,one_mul]
+      _=V z := by rw [heq,mul_one]
+  have hRder : ∀ᶠ w in 𝓝 (0:ℂ), HasDerivAt R ((4*C*w^3+3*D*w^2-2*K*w)/(2*R w)) w := by
+    apply complex_square_root_jet R g (fun w => 4*C*w^3+3*D*w^2-2*K*w) 0 hR hRn hRs
+    filter_upwards [] with w
+    have h := (((((hasDerivAt_id w).pow 4).const_mul C).add (((hasDerivAt_id w).pow 3).const_mul D)).sub (((hasDerivAt_id w).pow 2).const_mul K)).sub_const L
+    exact h.congr_deriv (by norm_num; ring)
+  have hRe : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt R ((4*C*(A z)^3+3*D*(A z)^2-2*K*A z)/(2*V z)) (A z) := hAt.eventually hRder
+  have hFried : ∀ᶠ z in 𝓝 (0:ℂ), (V z)^2=C*(A z)^4+D*(A z)^3-K*(A z)^2-L := hAt.eventually hRs
+  refine ⟨A,V,hA,hVa,hA0,hV0,?_⟩
+  filter_upwards [hAder,hRe,hVn,hFried] with z ha hv hn hf
+  refine ⟨ha,?_,hf⟩
+  apply (hv.comp z ha).congr_deriv
+  field_simp [hn]
+  ring
+
+
+end FHTMS16
+#print axioms FHTMS16.complex_local_primitive
+#print axioms FHTMS16.complex_local_inverse
+#print axioms FHTMS16.complex_local_square_root
+#print axioms FHTMS16.complex_eventually_local_eq
+#print axioms FHTMS16.complex_square_root_jet
+#print axioms FHTMS16.reciprocal_crossing
+
+namespace FHTMS18
+open MeasureTheory FHTLSeries FHTLCompletion FHTN12A FHTN13E FHTN13F FHTNTorusLattice
+open FHTN108HochstadtNormalForm
+open scoped Matrix.Norms.L2Operator
+
+-- Construct the invariant using the very flow in the geometric certificate.
+theorem dust_geometric_rapid {M V : ℝ → ℝ} {T τ : ℝ} (K d : ℝ)
+    (hd : d ≠ 0) (hτ : 0<τ) (hM : Smooth M) (hV : Smooth V)
+    (hp : Function.Periodic M T) (hv : Function.Periodic V T)
+    (da : ∀ t, HasDerivAt M (V t) t)
+    (dv : ∀ t, HasDerivAt V (d-K*M t-2*M t^3) t)
+    (G : GeneralCertificate M T τ) :
+    ∀ N : ℕ, ∃ K C : ℝ, 1≤K ∧ 0≤C ∧ ∀ k>K,
+      ‖FHTMResonance.selected G k-FHTMResonance.reference G k‖ ≤ C*(k⁻¹)^N := by
+  have hf := FHTMS11.dust_family K d hM hV hp hv da dv
+  have hn : 0 < nrm (FHTMS11.dustP M d) (FHTMS11.dustQ V) (FHTMS11.dustR M K) 0 0 := by
+    have hd4 : -(d/4) ≠ 0 := by
+      intro h
+      apply hd
+      linarith
+    have hh : 0 < (-(d/4))^2 := by positivity
+    simpa [nrm, FHTMS11.dustP, FHTMS11.dustQ, FHTMS11.dustR, Polynomial.eval_monomial] using hh
+  obtain ⟨J,P,Q,R,h,hpos⟩ := positive_family 3 _ _ _ hf ⟨0,hn⟩
+  obtain ⟨I⟩ := to_normalized G.selection.flow h hpos
+  intro N
+  obtain ⟨B,C,hB,hC,hdec⟩ := FHTN66PolynomialDecay.normalized_reference_rapid hM I τ hτ G.auxiliary N
+  refine ⟨B,C,hB,hC,?_⟩
+  intro k hk
+  -- Use the normalized invariant itself, not the pre-normalization polynomial.
+  have hi := FHTKClosure.algebraic_projector_certificate I.inv.P I.inv.Q I.inv.R M T
+    I.inv.positive_norm I.inv.exact_bloch I.inv.periodic_P I.inv.periodic_Q I.inv.periodic_R k
+  have hm := FHTKClosure.periodic_projector_commutes k M (G.selection.flow.U k)
+    (FHTKClosure.algebraicProjector I.inv.P I.inv.Q I.inv.R k) T
+    (G.selection.flow.ode k) (G.selection.flow.initial k)
+    (G.selection.flow.unitary k) (G.selection.flow.unitary_right k) hi.2.2.2.2 hi.2.2.2.1
+  have hnear := G.selection.nearest k _ (hi.1 0) (hi.2.1 0) (hi.2.2.1 0) hm
+  rw [← G.reference_representation k] at hnear
+  exact hnear.trans (hdec k hk)
+
+theorem dust_geometric_all_tori {M V : ℝ → ℝ} {T τ : ℝ} (K d : ℝ)
+    (hd : d ≠ 0) (hT : 0<T) (hτ : 0<τ) (hM : Smooth M) (hV : Smooth V)
+    (hp : Function.Periodic M T) (hv : Function.Periodic V T)
+    (da : ∀ t, HasDerivAt M (V t) t)
+    (dv : ∀ t, HasDerivAt V (d-K*M t-2*M t^3) t) :
+    ∃ G : GeneralCertificate M T τ, ∀ (θ : Shift) (hθ : ∀ j, |θ j|≤1) (l : ℝ) (hl : 0<l)
+      (e : FHTN7.PSpace ≃L[ℝ] FHTN12A.E),
+      FHTNTorusCriterion.SmoothPhysicalCoefficients G θ l ∧
+      matrixWavefront e (FHTN11.chosen θ hθ l hl G)=torusGeometricRelation l e := by
+  obtain ⟨G⟩ := general_analytic_completion M hM T τ hT hτ hp
+  exact ⟨G, fun θ hθ l hl e => FHTMS15.uniform_geometric_torus G hM hT hp
+    (dust_geometric_rapid K d hd hτ hM hV hp hv da dv G) θ hθ l hl e⟩
+end FHTMS18
+#print axioms FHTMS18.dust_geometric_rapid
+#print axioms FHTMS18.dust_geometric_all_tori
