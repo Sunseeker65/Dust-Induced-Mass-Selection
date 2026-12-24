@@ -884,3 +884,149 @@ end FHTMS09
 #print axioms FHTMS09.stationary_integer
 #print axioms FHTMS09.stationary_odd_zero
 #print axioms FHTMS09.stationary_dust_selection
+
+namespace FHTMS10
+
+-- Actual complex differential reduction of the first order system.
+theorem dirac_upper_derivative {M V u w : ℂ → ℂ} (k t : ℂ)
+    (hM : HasDerivAt M (V t) t)
+    (hu : HasDerivAt u (-Complex.I*M t*u t+k*w t) t)
+    (hw : HasDerivAt w (-k*u t+Complex.I*M t*w t) t) :
+    HasDerivAt (fun z => -Complex.I*M z*u z+k*w z)
+      (-(k^2+M t^2+Complex.I*V t)*u t) t := by
+  apply (((hM.const_mul (-Complex.I)).mul hu).add (hw.const_mul k)).congr_deriv
+  linear_combination M t^2*u t*Complex.I_sq
+
+theorem dirac_lower_derivative {M V u w : ℂ → ℂ} (k t : ℂ)
+    (hM : HasDerivAt M (V t) t)
+    (hu : HasDerivAt u (-Complex.I*M t*u t+k*w t) t)
+    (hw : HasDerivAt w (-k*u t+Complex.I*M t*w t) t) :
+    HasDerivAt (fun z => -k*u z+Complex.I*M z*w z)
+      (-(k^2+M t^2-Complex.I*V t)*w t) t := by
+  apply ((hu.const_mul (-k)).add ((hM.const_mul Complex.I).mul hw)).congr_deriv
+  linear_combination M t^2*w t*Complex.I_sq
+
+-- Companion commutator: the upper entry determines all entries.
+theorem companion_first {a b : ℂ → ℂ} (t : ℂ)
+    (hb : HasDerivAt b (-2*a t) t) : deriv b t = -2*a t := hb.deriv
+
+theorem companion_second {a b c q : ℂ → ℂ} (t : ℂ)
+    (ha : HasDerivAt a (c t-q t*b t) t) :
+    HasDerivAt (fun z => -2*a z) (2*q t*b t-2*c t) t := by
+  exact (ha.const_mul (-2)).congr_deriv (by ring)
+
+theorem companion_third {a b c q Q : ℂ → ℂ} (t : ℂ)
+    (hb : HasDerivAt b (-2*a t) t)
+    (hc : HasDerivAt c (2*q t*a t) t)
+    (hq : HasDerivAt q (Q t) t) :
+    HasDerivAt (fun z => 2*q z*b z-2*c z)
+      (4*q t*(-2*a t)+2*Q t*b t) t := by
+  exact (((hq.mul hb).const_mul 2).sub (hc.const_mul 2)).congr_deriv (by ring)
+
+theorem companion_nontrivial {a b c q : ℂ → ℂ}
+    (hb : b = 0) (h1 : ∀ t, HasDerivAt b (-2*a t) t)
+    (h2 : ∀ t, HasDerivAt a (c t-q t*b t) t) : a = 0 ∧ c = 0 := by
+  have ha : a = 0 := by
+    funext t
+    have h := (h1 t).deriv
+    rw [hb] at h
+    have hz : (0 : ℂ) = -2*a t := by simpa using h
+    linear_combination hz / 2
+  refine ⟨ha, ?_⟩
+  funext t
+  have h := (h2 t).deriv
+  rw [ha, hb] at h
+  simpa using h.symm
+
+-- Reciprocal coordinate removes the quartic singularity in the energy law.
+theorem reciprocal_energy (a v C D K L : ℂ) (ha : a ≠ 0)
+    (h : v^2 = C+D*a-K*a^2-L*a^4) :
+    (-v/a^2)^2 = C*(1/a)^4+D*(1/a)^3-K*(1/a)^2-L := by
+  field_simp [ha]
+  linear_combination h
+
+theorem reciprocal_acceleration (a v C D K L : ℂ) (ha : a ≠ 0)
+    (h : v^2 = C+D*a-K*a^2-L*a^4) :
+    2*v^2/a^3-(D/2-K*a-2*L*a^3)/a^2 =
+      2*C*(1/a)^3+3*D/2*(1/a)^2-K*(1/a) := by
+  field_simp [ha]
+  linear_combination 4*h
+
+-- Complex jet extraction: the physical odd coefficient need not be real.
+-- Projection onto its imaginary part preserves the coupled recursion.
+theorem complex_gap_step (p A : ℝ) (x y : ℂ) (hx : x = 0)
+    (hp : p+1 ≠ 0)
+    (h : -4*((p : ℂ)+1)*y = (p : ℂ)*(((p : ℂ)-1)*((p : ℂ)+1)-4*(A : ℂ))*x) : y = 0 := by
+  rw [hx, mul_zero] at h
+  have hpC : (p : ℂ)+1 ≠ 0 := by exact_mod_cast hp
+  exact (mul_eq_zero.mp h).resolve_left (mul_ne_zero (by norm_num) hpC)
+
+theorem complex_even_projection (j A : ℝ) (c e : ℂ)
+    (h : 2*((j : ℂ)+1)*e = (2*(j : ℂ)+1)*((A : ℂ)-(j : ℂ)*((j : ℂ)+1))*c) :
+    2*(j+1)*e.re = (2*j+1)*(A-j*(j+1))*c.re := by
+  have hh := congrArg Complex.re h
+  simpa [Complex.mul_re, Complex.add_re, Complex.sub_re] using hh
+
+theorem complex_odd_projection (j A v : ℝ) (c d e : ℂ)
+    (h : 4*(2*(j : ℂ)-1)*e = (2*(j : ℂ)-2)*(4*(A : ℂ)-(2*(j : ℂ)-3)*(2*(j : ℂ)-1))*d+
+      (8*(j : ℂ)-2)*(Complex.I*(v : ℂ))*c) :
+    4*(2*j-1)*e.im = (2*j-2)*(4*A-(2*j-3)*(2*j-1))*d.im+(8*j-2)*v*c.re := by
+  have hh := congrArg Complex.im h
+  simpa [Complex.mul_im, Complex.mul_re, Complex.add_im, Complex.sub_im,
+    Complex.add_re, Complex.sub_re] using hh
+
+theorem complex_initial_projection (v : ℝ) (c d : ℂ)
+    (h : d = Complex.I*(v : ℂ)*c/2) : d.im = v*c.re/2 := by
+  have hh : 2*d = Complex.I*(v : ℂ)*c := by linear_combination 2*h
+  have hi := congrArg Complex.im hh
+  simp [Complex.mul_im, Complex.mul_re] at hi
+  linarith
+
+-- The physical complex hierarchy implies the real joint selection theorem.
+theorem complex_dust_selection (r D : ℝ) (hr : 0 < r) (hD : D ≠ 0)
+    (c d : ℕ → ℂ) (N : ℕ) (hN : 1 ≤ N)
+    (h0 : c 0 = 1) (hd0 : d 1 = Complex.I*((-D*r*(r-1)/4 : ℝ) : ℂ)*c 0/2)
+    (hcN : c N = 0) (hdN : d N = 0)
+    (he : ∀ j : ℕ, 2*((j : ℂ)+1)*c (j+1) =
+      (2*(j : ℂ)+1)*(((r*(r+1) : ℝ) : ℂ)-(j : ℂ)*((j : ℂ)+1))*c j)
+    (ho : ∀ j : ℕ, 1 ≤ j → 4*(2*(j : ℂ)-1)*d (j+1) =
+      (2*(j : ℂ)-2)*(4*((r*(r+1) : ℝ) : ℂ)-(2*(j : ℂ)-3)*(2*(j : ℂ)-1))*d j+
+      (8*(j : ℂ)-2)*(Complex.I*((-D*r*(r-1)/4 : ℝ) : ℂ))*c j) : r = 1 := by
+  let v : ℝ := -D*r*(r-1)/4
+  have hrec : ∀ j : ℕ, j ≤ N-1 → 2*((j : ℂ)+1)*c (j+1) =
+      (2*(j : ℂ)+1)*((r : ℂ)*((r : ℂ)+1)-(j : ℂ)*((j : ℂ)+1))*c j := by
+    intro j _
+    simpa using he j
+  have hzero : c (N-1+1) = 0 := by
+    have hh : N-1+1 = N := by omega
+    rw [hh, hcN]
+  obtain ⟨n,_,hn,hrn⟩ := FHTMS07.hierarchy_positive_mass r hr c (N-1) (by simp [h0]) hzero hrec
+  have hv : v = 0 := by
+    refine FHTMS08.odd_coefficient_forced_zero n (by omega) (fun j => (c j).re)
+      (fun j => (d j).im) v ?_ ?_ ?_ ?_ N hN ?_
+    · simp [h0]
+    · exact complex_initial_projection v (c 0) (d 1) hd0
+    · intro j
+      have hh := complex_even_projection (j : ℝ) (r*(r+1)) (c j) (c (j+1)) (by simpa using he j)
+      simpa [hrn] using hh
+    · intro j hj
+      have hh := complex_odd_projection (j : ℝ) (r*(r+1)) v (c j) (d j) (d (j+1)) (by simpa [v] using ho j hj)
+      simpa [hrn, mul_assoc] using hh
+    · simp [hdN]
+  exact FHTMS02.mass_ratio_selection D r hD hr (by dsimp [v] at hv; linarith)
+
+end FHTMS10
+
+#print axioms FHTMS10.dirac_upper_derivative
+#print axioms FHTMS10.dirac_lower_derivative
+#print axioms FHTMS10.companion_first
+#print axioms FHTMS10.companion_second
+#print axioms FHTMS10.companion_third
+#print axioms FHTMS10.companion_nontrivial
+#print axioms FHTMS10.reciprocal_energy
+#print axioms FHTMS10.reciprocal_acceleration
+#print axioms FHTMS10.complex_gap_step
+#print axioms FHTMS10.complex_even_projection
+#print axioms FHTMS10.complex_odd_projection
+#print axioms FHTMS10.complex_initial_projection
+#print axioms FHTMS10.complex_dust_selection
