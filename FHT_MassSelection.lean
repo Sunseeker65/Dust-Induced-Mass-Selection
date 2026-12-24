@@ -1594,7 +1594,7 @@ theorem spectral_terminal (q v : ℂ) (B J H : Polynomial ℂ)
     (h : H - C (4*q)*J + C 4 * (X*J) - C (2*v)*B = 0) :
     H.coeff 0 = 4*q*J.coeff 0+2*v*B.coeff 0 := by
   have hh := congrArg (fun p : Polynomial ℂ => p.coeff 0) h
-  simp [coeff_sub, coeff_add, coeff_C_mul] at hh
+  simp at hh
   linear_combination hh
 
 theorem spectral_top (q v : ℂ) (B J H : Polynomial ℂ) (g : ℕ)
@@ -1608,3 +1608,79 @@ end FHTMS20
 #print axioms FHTMS20.spectral_coefficient
 #print axioms FHTMS20.spectral_terminal
 #print axioms FHTMS20.spectral_top
+
+namespace FHTMS22
+
+-- The scalar companion entries obtained by conjugating the Bloch invariant.
+def upper (Q R : ℂ) : ℂ := -Q+Complex.I*R
+def diagonal (k M P Q R : ℂ) : ℂ := k*P+Complex.I*M*upper Q R
+def lower (k M P Q R : ℂ) : ℂ :=
+  k^2*(-Q-Complex.I*R)-2*Complex.I*k*M*P+M^2*upper Q R
+def potential (k M V : ℂ) : ℂ := -k^2-M^2-Complex.I*V
+
+theorem upper_balance (k M P Q R : ℂ) :
+    -(2*k*P-2*M*R)+Complex.I*(2*M*Q) = -2*diagonal k M P Q R := by
+  unfold diagonal upper
+  ring
+
+theorem diagonal_balance (k M V P Q R : ℂ) :
+    k*(-2*k*Q)+Complex.I*V*upper Q R+Complex.I*M*(-2*diagonal k M P Q R) =
+      lower k M P Q R-potential k M V*upper Q R := by
+  unfold diagonal lower potential upper
+  linear_combination 2*M^2*Q*Complex.I_sq
+
+theorem lower_balance (k M V P Q R : ℂ) :
+    k^2*(-(2*k*P-2*M*R)-Complex.I*(2*M*Q))-
+      2*Complex.I*k*(V*P+M*(-2*k*Q))+
+      2*M*V*upper Q R+M^2*(-2*diagonal k M P Q R) =
+      2*potential k M V*diagonal k M P Q R := by
+  unfold diagonal lower potential upper
+  linear_combination 2*M*(Complex.I*R*V+M^2*R-Q*V+R*k^2)*Complex.I_sq
+
+-- The conjugation is injective away from zero spectral momentum.
+theorem companion_injective (k M P Q R : ℂ) (hk : k ≠ 0)
+    (hb : upper Q R = 0) (ha : diagonal k M P Q R = 0)
+    (hc : lower k M P Q R = 0) : P = 0 ∧ Q = 0 ∧ R = 0 := by
+  unfold diagonal at ha
+  rw [hb, mul_zero, add_zero] at ha
+  have hp := (mul_eq_zero.mp ha).resolve_left hk
+  unfold lower at hc
+  rw [hp, hb] at hc
+  have hl : k^2*(-Q-Complex.I*R) = 0 := by linear_combination hc
+  have hminus := (mul_eq_zero.mp hl).resolve_left (pow_ne_zero 2 hk)
+  unfold upper at hb
+  have hq : Q = 0 := by linear_combination -hb/2-hminus/2
+  have hi : Complex.I*R = 0 := by
+    rw [hq, neg_zero, zero_add] at hb
+    exact hb
+  exact ⟨hp,hq,(mul_eq_zero.mp hi).resolve_left Complex.I_ne_zero⟩
+
+set_option maxHeartbeats 2000000 in
+theorem upper_derivative {M P Q R : ℂ → ℂ} (k t : ℂ)
+    (hQ : HasDerivAt Q (2*k*P t-2*M t*R t) t)
+    (hR : HasDerivAt R (2*M t*Q t) t) :
+    HasDerivAt (fun z => upper (Q z) (R z))
+      (-2*diagonal k (M t) (P t) (Q t) (R t)) t := by
+  exact (hQ.neg.add (hR.const_mul Complex.I)).congr_deriv
+    (upper_balance k (M t) (P t) (Q t) (R t))
+
+set_option maxHeartbeats 2000000 in
+theorem diagonal_derivative {M P Q R : ℂ → ℂ} (k t V : ℂ)
+    (hM : HasDerivAt M V t) (hP : HasDerivAt P (-2*k*Q t) t)
+    (hQ : HasDerivAt Q (2*k*P t-2*M t*R t) t)
+    (hR : HasDerivAt R (2*M t*Q t) t) :
+    HasDerivAt (fun z => diagonal k (M z) (P z) (Q z) (R z))
+      (lower k (M t) (P t) (Q t) (R t)-potential k (M t) V*upper (Q t) (R t)) t := by
+  have hb := upper_derivative k t hQ hR
+  have hh := (hP.const_mul k).add ((hM.const_mul Complex.I).mul hb)
+  exact hh.congr_deriv (by
+    rw [← diagonal_balance]
+    ring)
+
+end FHTMS22
+#print axioms FHTMS22.upper_balance
+#print axioms FHTMS22.diagonal_balance
+#print axioms FHTMS22.lower_balance
+#print axioms FHTMS22.companion_injective
+#print axioms FHTMS22.upper_derivative
+#print axioms FHTMS22.diagonal_derivative
