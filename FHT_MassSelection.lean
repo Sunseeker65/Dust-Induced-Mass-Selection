@@ -802,10 +802,9 @@ structure StationaryJet (A U v : ℝ) where
   gap : x 0 = 0
   odd : d 0 = 0
   balance : ∀ j : ℕ,
-    let R := jetRHS (2*(j : ℝ)) A U v (c j) (x j) (y j) (d j)
-    -8*((j : ℝ)+1)*c (j+1) = R.1 ∧
-    -4*(2*(j : ℝ)+1)*x (j+1) = R.2.1 ∧
-    -4*(2*(j : ℝ)-1)*d (j+1) = R.2.2.2
+    (-8*((j : ℝ)+1)*c (j+1) = (jetRHS (2*(j : ℝ)) A U v (c j) (x j) (y j) (d j)).1) ∧
+    (-4*(2*(j : ℝ)+1)*x (j+1) = (jetRHS (2*(j : ℝ)) A U v (c j) (x j) (y j) (d j)).2.1) ∧
+    (-4*(2*(j : ℝ)-1)*d (j+1) = (jetRHS (2*(j : ℝ)) A U v (c j) (x j) (y j) (d j)).2.2.2)
   finite : ∃ N : ℕ, 1 ≤ N ∧ c N = 0 ∧ d N = 0
 
 theorem stationary_gap {A U v : ℝ} (s : StationaryJet A U v) : ∀ j, s.x j = 0 := by
@@ -845,7 +844,7 @@ theorem stationary_integer (r U v : ℝ) (hr : 0 < r) (s : StationaryJet (r*(r+1
   have hz : c (N-1+1) = 0 := by
     have he : N-1+1 = N := by omega
     simp [c, he, hc]
-  have hrec : ∀ j ≤ N-1, 2*((j : ℂ)+1)*c (j+1) =
+  have hrec : ∀ j : ℕ, j ≤ N-1, 2*((j : ℂ)+1)*c (j+1) =
       (2*(j : ℂ)+1)*((r : ℂ)*((r : ℂ)+1)-(j : ℂ)*((j : ℂ)+1))*c j := by
     intro j _
     dsimp [c]
@@ -865,9 +864,8 @@ theorem stationary_odd_zero (n : ℕ) (hn : 0 < n) (U v : ℝ)
 theorem stationary_dust_selection (r U D : ℝ) (hr : 0 < r) (hD : D ≠ 0)
     (s : StationaryJet (r*(r+1)) U (-D*r*(r-1)/4)) : r = 1 := by
   obtain ⟨n,hn,he⟩ := stationary_integer r U _ hr s
-  rw [he] at s
+  subst r
   have hv := stationary_odd_zero n hn U _ s
-  rw [he]
   have hnr : (0 : ℝ) < n := by exact_mod_cast hn
   have hp : -D*(n : ℝ)*((n : ℝ)-1) = 0 := by linarith
   have hz := (mul_eq_zero.mp hp).resolve_left (mul_ne_zero (neg_ne_zero.mpr hD) (ne_of_gt hnr))
