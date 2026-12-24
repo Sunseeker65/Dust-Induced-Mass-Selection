@@ -1070,7 +1070,7 @@ theorem dust_family {M V : ℝ → ℝ} {T : ℝ} (K d : ℝ)
       have h2 : i ≠ 2 := by omega
       have h3 : i ≠ 3 := by omega
       simp [dustP, dustQ, dustR, Polynomial.coeff_monomial, Polynomial.coeff_C,
-        h0, h1, h2, h3, Ne.symm h0, Ne.symm h1, Ne.symm h2, Ne.symm h3]
+        h0, h1, h2, h3]
   · intro i
     by_cases h0 : i = 0
     · subst i
@@ -1096,7 +1096,7 @@ theorem dust_family {M V : ℝ → ℝ} {T : ℝ} (K d : ℝ)
         (show FHTLSeries.Smooth (fun _ : ℝ => 0) ∧ FHTLSeries.Smooth (fun _ : ℝ => 0) ∧
           FHTLSeries.Smooth (fun _ : ℝ => 1) from ⟨contDiff_const, contDiff_const, contDiff_const⟩)
     simp [dustP, dustQ, dustR, Polynomial.coeff_monomial, Polynomial.coeff_C,
-      h0, h1, h2, h3, Ne.symm h0, Ne.symm h1, Ne.symm h2, Ne.symm h3, contDiff_const]
+      h0, h1, h2, h3, contDiff_const]
   · intro t
     simp [dustP, hp t]
   · intro t
@@ -1104,8 +1104,13 @@ theorem dust_family {M V : ℝ → ℝ} {T : ℝ} (K d : ℝ)
   · intro t
     simp [dustR, hp t]
   · intro k t
-    simpa [dustP, dustQ, dustR, Polynomial.eval_monomial, mul_comm] using
-      FHTMS02.cubic_bloch K d k t (da t) (dv t)
+    have ep (u : ℝ) : (dustP M d u).eval k = M u*k^2-d/4 := by
+      simp [dustP, Polynomial.eval_monomial]
+    have eq (u : ℝ) : (dustQ V u).eval k = -V u*k/2 := by
+      simp [dustQ, Polynomial.eval_monomial]; ring
+    have er (u : ℝ) : (dustR M K u).eval k = k^3-(M u^2/2+K/4)*k := by
+      simp [dustR, Polynomial.eval_monomial]
+    simpa only [ep, eq, er] using FHTMS02.cubic_bloch K d k t (da t) (dv t)
 
 -- Common real roots are removed by the verified FHT normalization construction.
 theorem dust_normalized {M V : ℝ → ℝ} {T : ℝ} (K d : ℝ) (hd : d ≠ 0)
