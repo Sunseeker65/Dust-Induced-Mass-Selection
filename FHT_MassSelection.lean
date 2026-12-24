@@ -1621,21 +1621,21 @@ def potential (k M V : ℂ) : ℂ := -k^2-M^2-Complex.I*V
 theorem upper_balance (k M P Q R : ℂ) :
     -(2*k*P-2*M*R)+Complex.I*(2*M*Q) = -2*diagonal k M P Q R := by
   unfold diagonal upper
-  ring
+  linear_combination 2*M*R*Complex.I_sq
 
 theorem diagonal_balance (k M V P Q R : ℂ) :
     k*(-2*k*Q)+Complex.I*V*upper Q R+Complex.I*M*(-2*diagonal k M P Q R) =
       lower k M P Q R-potential k M V*upper Q R := by
   unfold diagonal lower potential upper
-  linear_combination 2*M^2*Q*Complex.I_sq
+  linear_combination (-2*M^2*(-Q+Complex.I*R))*Complex.I_sq
 
 theorem lower_balance (k M V P Q R : ℂ) :
     k^2*(-(2*k*P-2*M*R)-Complex.I*(2*M*Q))-
       2*Complex.I*k*(V*P+M*(-2*k*Q))+
       2*M*V*upper Q R+M^2*(-2*diagonal k M P Q R) =
       2*potential k M V*diagonal k M P Q R := by
-  unfold diagonal lower potential upper
-  linear_combination 2*M*(Complex.I*R*V+M^2*R-Q*V+R*k^2)*Complex.I_sq
+  unfold diagonal potential upper
+  linear_combination (2*k^2*M*R+2*M*V*(-Q+Complex.I*R))*Complex.I_sq
 
 -- The conjugation is injective away from zero spectral momentum.
 theorem companion_injective (k M P Q R : ℂ) (hk : k ≠ 0)
