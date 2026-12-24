@@ -1968,3 +1968,77 @@ end FHTMS28
 #print axioms FHTMS28.square_next
 #print axioms FHTMS28.next_from_integral
 #print axioms FHTMS28.product_prefix
+
+namespace FHTMS29
+open Polynomial
+
+-- Meromorphic closure of a finite coefficient convolution.
+theorem meromorphic_sum (f : ℕ → ℂ → ℂ) (z : ℂ) (N : ℕ)
+    (h : ∀ i < N, MeromorphicAt (f i) z) :
+    MeromorphicAt (fun t => ∑ i ∈ Finset.range N, f i t) z := by
+  induction N with
+  | zero => simpa using (analyticAt_const : AnalyticAt ℂ (fun _ : ℂ => (0 : ℂ)) z).meromorphicAt
+  | succ N ih =>
+    have hprev := ih (fun i hi => h i (by omega))
+    have hn := h N (Nat.lt_succ_self N)
+    simpa only [Finset.sum_range_succ] using hprev.add hn
+
+theorem meromorphic_product_coeff (B J : ℂ → Polynomial ℂ) (z : ℂ) (n : ℕ)
+    (hb : ∀ i ≤ n, MeromorphicAt (fun t => (B t).coeff i) z)
+    (hj : ∀ i ≤ n, MeromorphicAt (fun t => (J t).coeff i) z) :
+    MeromorphicAt (fun t => (B t * J t).coeff n) z := by
+  simp only [Polynomial.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  apply meromorphic_sum
+  intro i hi
+  exact (hb i (by omega)).mul (hj (n-i) (by omega))
+
+-- The reversed conserved identity determines every coefficient locally.
+-- J and H are the actual coefficient derivatives, not independent data.
+set_option maxHeartbeats 4000000 in
+theorem meromorphic_coefficients (q : ℂ → ℂ) (B J H : ℂ → Polynomial ℂ)
+    (S : Polynomial ℂ) (z : ℂ)
+    (hq : MeromorphicAt q z)
+    (hB : ∀ t, (B t).coeff 0 = 1)
+    (hJ : ∀ i t, (J t).coeff i = deriv (fun s => (B s).coeff i) t)
+    (hH : ∀ i t, (H t).coeff i = deriv (fun s => (J s).coeff i) t)
+    (h : ∀ t, C 4*(B t*B t) + X*(C 2*(B t*H t)-J t*J t-C (4*q t)*(B t*B t)) = S) :
+    ∀ n, MeromorphicAt (fun t => (B t).coeff n) z := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | h n ih =>
+    cases n with
+    | zero => simpa only [hB] using (analyticAt_const : AnalyticAt ℂ (fun _ : ℂ => (1 : ℂ)) z).meromorphicAt
+    | succ n =>
+      have hb : ∀ i ≤ n, MeromorphicAt (fun t => (B t).coeff i) z :=
+        fun i hi => ih i (by omega)
+      have hj : ∀ i ≤ n, MeromorphicAt (fun t => (J t).coeff i) z := by
+        intro i hi
+        simpa only [hJ] using (hb i hi).deriv
+      have hh : ∀ i ≤ n, MeromorphicAt (fun t => (H t).coeff i) z := by
+        intro i hi
+        simpa only [hH] using (hj i hi).deriv
+      have hs : MeromorphicAt (fun t => ∑ i ∈ Finset.range n,
+          (B t).coeff (i+1)*(B t).coeff (n-i)) z := by
+        apply meromorphic_sum
+        intro i hi
+        exact (hb (i+1) (by omega)).mul (hb (n-i) (by omega))
+      have hbh := meromorphic_product_coeff B H z n hb hh
+      have hjj := meromorphic_product_coeff J J z n hj hj
+      have hbb := meromorphic_product_coeff B B z n hb hb
+      have hc (c : ℂ) : MeromorphicAt (fun _ : ℂ => c) z := analyticAt_const.meromorphicAt
+      have hm := (((((hc (S.coeff (n+1))).sub ((hc 4).mul hs)).sub
+        ((hc 2).mul hbh)).add hjj).add (((hc 4).mul hq).mul hbb)).div (hc 8)
+      have he : (fun t => (B t).coeff (n+1)) = (fun t =>
+          (S.coeff (n+1)-4*(∑ i ∈ Finset.range n, (B t).coeff (i+1)*(B t).coeff (n-i))-
+          2*(B t*H t).coeff n+(J t*J t).coeff n+4*q t*(B t*B t).coeff n)/8) := by
+        funext t
+        have ht := FHTMS28.next_from_integral (q t) (B t) (J t) (H t) S (hB t) (h t) n
+        apply (eq_div_iff (by norm_num : (8 : ℂ) ≠ 0)).2
+        linear_combination ht
+      rw [he]
+      exact hm
+
+end FHTMS29
+#print axioms FHTMS29.meromorphic_sum
+#print axioms FHTMS29.meromorphic_product_coeff
+#print axioms FHTMS29.meromorphic_coefficients
