@@ -1038,3 +1038,150 @@ end FHTMS10
 #print axioms FHTMS10.complex_odd_projection
 #print axioms FHTMS10.complex_initial_projection
 #print axioms FHTMS10.complex_dust_selection
+
+namespace FHTMS11
+open FHTN108HochstadtNormalForm
+open Polynomial
+open scoped Matrix.Norms.L2Operator
+
+noncomputable def dustP (M : ℝ → ℝ) (d : ℝ) (t : ℝ) : Polynomial ℝ :=
+  monomial 2 (M t) - C (d/4)
+noncomputable def dustQ (V : ℝ → ℝ) (t : ℝ) : Polynomial ℝ :=
+  monomial 1 (-V t/2)
+noncomputable def dustR (M : ℝ → ℝ) (K : ℝ) (t : ℝ) : Polynomial ℝ :=
+  monomial 3 1 - monomial 1 (M t^2/2+K/4)
+
+set_option maxHeartbeats 2000000 in
+theorem dust_family {M V : ℝ → ℝ} {T : ℝ} (K d : ℝ)
+    (hM : FHTLSeries.Smooth M) (hV : FHTLSeries.Smooth V)
+    (hp : Function.Periodic M T) (hv : Function.Periodic V T)
+    (da : ∀ t, HasDerivAt M (V t) t)
+    (dv : ∀ t, HasDerivAt V (d-K*M t-2*M t^3) t) :
+    BlochFamily M T 3 (dustP M d) (dustQ V) (dustR M K) := by
+  constructor
+  · intro t
+    refine ⟨Polynomial.natDegree_le_iff_coeff_eq_zero.2 ?_,
+      Polynomial.natDegree_le_iff_coeff_eq_zero.2 ?_,
+      Polynomial.natDegree_le_iff_coeff_eq_zero.2 ?_⟩
+    all_goals
+      intro i hi
+      have h0 : i ≠ 0 := by omega
+      have h1 : i ≠ 1 := by omega
+      have h2 : i ≠ 2 := by omega
+      have h3 : i ≠ 3 := by omega
+      simp [dustP, dustQ, dustR, Polynomial.coeff_monomial, Polynomial.coeff_C,
+        h0, h1, h2, h3, Ne.symm h0, Ne.symm h1, Ne.symm h2, Ne.symm h3]
+  · intro i
+    by_cases h0 : i = 0
+    · subst i
+      simpa [dustP, dustQ, dustR, Polynomial.coeff_monomial, Polynomial.coeff_C] using
+        (show FHTLSeries.Smooth (fun _ : ℝ => -(d/4)) ∧
+          FHTLSeries.Smooth (fun _ : ℝ => 0) ∧ FHTLSeries.Smooth (fun _ : ℝ => 0) from
+          ⟨contDiff_const, contDiff_const, contDiff_const⟩)
+    by_cases h1 : i = 1
+    · subst i
+      simpa [dustP, dustQ, dustR, Polynomial.coeff_monomial, Polynomial.coeff_C] using
+        (show FHTLSeries.Smooth (fun _ : ℝ => 0) ∧
+          FHTLSeries.Smooth (fun t => -V t/2) ∧
+          FHTLSeries.Smooth (fun t => -(M t^2/2+K/4)) from
+          ⟨contDiff_const, hV.neg.div_const _, (((hM.pow 2).div_const _).add contDiff_const).neg⟩)
+    by_cases h2 : i = 2
+    · subst i
+      simpa [dustP, dustQ, dustR, Polynomial.coeff_monomial, Polynomial.coeff_C] using
+        (show FHTLSeries.Smooth M ∧ FHTLSeries.Smooth (fun _ : ℝ => 0) ∧
+          FHTLSeries.Smooth (fun _ : ℝ => 0) from ⟨hM, contDiff_const, contDiff_const⟩)
+    by_cases h3 : i = 3
+    · subst i
+      simpa [dustP, dustQ, dustR, Polynomial.coeff_monomial, Polynomial.coeff_C] using
+        (show FHTLSeries.Smooth (fun _ : ℝ => 0) ∧ FHTLSeries.Smooth (fun _ : ℝ => 0) ∧
+          FHTLSeries.Smooth (fun _ : ℝ => 1) from ⟨contDiff_const, contDiff_const, contDiff_const⟩)
+    simp [dustP, dustQ, dustR, Polynomial.coeff_monomial, Polynomial.coeff_C,
+      h0, h1, h2, h3, Ne.symm h0, Ne.symm h1, Ne.symm h2, Ne.symm h3, contDiff_const]
+  · intro t
+    simp [dustP, hp t]
+  · intro t
+    simp [dustQ, hv t]
+  · intro t
+    simp [dustR, hp t]
+  · intro k t
+    simpa [dustP, dustQ, dustR, Polynomial.eval_monomial, mul_comm] using
+      FHTMS02.cubic_bloch K d k t (da t) (dv t)
+
+-- Common real roots are removed by the verified FHT normalization construction.
+theorem dust_normalized {M V : ℝ → ℝ} {T : ℝ} (K d : ℝ) (hd : d ≠ 0)
+    (hT : 0 < T) (hM : FHTLSeries.Smooth M) (hV : FHTLSeries.Smooth V)
+    (hp : Function.Periodic M T) (hv : Function.Periodic V T)
+    (da : ∀ t, HasDerivAt M (V t) t)
+    (dv : ∀ t, HasDerivAt V (d-K*M t-2*M t^3) t) :
+    Nonempty (FHTN66PolynomialDecay.NormalizedInvariant M T) := by
+  obtain ⟨G⟩ := FHTKClosure.physical_flow_certificate M T hT hM.continuous hp
+  have hf := dust_family K d hM hV hp hv da dv
+  have hn : 0 < nrm (dustP M d) (dustQ V) (dustR M K) 0 0 := by
+    have hd4 : -(d/4) ≠ 0 := by
+      intro h
+      apply hd
+      linarith
+    have hh : 0 < (-(d/4))^2 := by positivity
+    simpa [nrm, dustP, dustQ, dustR, Polynomial.eval_monomial] using hh
+  obtain ⟨N,P,Q,R,h,hpos⟩ := positive_family 3 _ _ _ hf ⟨0,hn⟩
+  exact to_normalized G h hpos
+
+-- This is the actual all-length Floquet transfer, not a new hypothesis.
+theorem dust_all_lengths {M V : ℝ → ℝ} {T : ℝ} (K d τ : ℝ) (hd : d ≠ 0)
+    (hT : 0 < T) (hτ : 0 < τ) (hM : FHTLSeries.Smooth M) (hV : FHTLSeries.Smooth V)
+    (hp : Function.Periodic M T) (hv : Function.Periodic V T)
+    (da : ∀ t, HasDerivAt M (V t) t)
+    (dv : ∀ t, HasDerivAt V (d-K*M t-2*M t^3) t) :
+    FHTN68LemniscatePicard.AllLengths M T τ := by
+  obtain ⟨I⟩ := dust_normalized K d hd hT hM hV hp hv da dv
+  obtain ⟨F⟩ := FHTLReference.reference_exists M hM T τ hT hτ hp
+  exact ⟨I.inv.flow, F, fun θ l => ⟨_, FHTN66PolynomialDecay.normalized_periodic_state hM I τ hτ F θ l⟩⟩
+
+-- The reverse direction is independent of the radiation equation.
+theorem all_lengths_normalized {M : ℝ → ℝ} {T τ : ℝ}
+    (hT : 0 < T) (hτ : 0 < τ) (hM : FHTLSeries.Smooth M)
+    (hp : Function.Periodic M T) (h : FHTN68LemniscatePicard.AllLengths M T τ) :
+    Nonempty (FHTN66PolynomialDecay.NormalizedInvariant M T) := by
+  obtain ⟨G,F,hall⟩ := h
+  exact admissible_integrable hM hT hp G τ hτ F (fun _ => 0) (fun l _ => hall _ l)
+
+end FHTMS11
+#print axioms FHTMS11.dust_family
+#print axioms FHTMS11.dust_normalized
+#print axioms FHTMS11.dust_all_lengths
+#print axioms FHTMS11.all_lengths_normalized
+
+namespace FHTMS11
+open FHTN109LemniscateBridge
+open Polynomial
+
+noncomputable def dustW (C0 D K L : ℝ) : Polynomial ℝ :=
+  C C0 + C D * X - C K * X^2 - C L * X^4
+noncomputable def dustW1 (D K L : ℝ) : Polynomial ℝ :=
+  C (D/2) - C K * X - C (2*L) * X^3
+
+theorem dust_orbit_derivative {a v : ℝ → ℝ} (C0 D K L : ℝ)
+    (da : ∀ t, HasDerivAt a (v t) t)
+    (dv : ∀ t, HasDerivAt v (D/2-K*a t-2*L*a t^3) t)
+    (fr : ∀ t, v t^2 = C0+D*a t-K*a t^2-L*a t^4)
+    (g : Pr) (t : ℝ) :
+    HasDerivAt (orbEv a v g) (orbEv a v (orbD (dustW C0 D K L) (dustW1 D K L) g) t) t := by
+  apply orbEv_deriv da _ _ g t
+  · intro s
+    simpa [dustW1, mul_assoc] using dv s
+  · intro s
+    simpa [dustW] using fr s
+
+theorem dust_orbit_injective {a v : ℝ → ℝ} (C0 D K L : ℝ)
+    (fr : ∀ t, v t^2 = C0+D*a t-K*a t^2-L*a t^4)
+    (hr : (Set.range a).Infinite)
+    (hW : {x : ℝ | C0+D*x-K*x^2-L*x^4 < 0}.Infinite)
+    {g : Pr} (h : ∀ t, orbEv a v g t = 0) : g = 0 := by
+  apply orbEv_inj (W := dustW C0 D K L) _ hr _ h
+  · intro t
+    simpa [dustW] using fr t
+  · simpa [dustW] using hW
+
+end FHTMS11
+#print axioms FHTMS11.dust_orbit_derivative
+#print axioms FHTMS11.dust_orbit_injective
