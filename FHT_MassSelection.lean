@@ -1803,7 +1803,7 @@ theorem lower_derivative {M P Q R : ℂ → ℂ} (k t V : ℂ)
   rw [hf]
   exact hh.congr_deriv (by
     rw [← lower_balance]
-    ring)
+    norm_num <;> ring)
 
 set_option maxHeartbeats 2000000 in
 theorem scalar_nontrivial {M P Q R V : ℂ → ℂ} (k : ℂ) (hk : k ≠ 0)
@@ -1820,10 +1820,10 @@ theorem scalar_nontrivial {M P Q R V : ℂ → ℂ} (k : ℂ) (hk : k ≠ 0)
     (fun t => upper_derivative k t (hQ t) (hR t))
     (fun t => diagonal_derivative k t (V t) (hM t) (hP t) (hQ t) (hR t))
   intro t
-  exact companion_injective k (M t) (P t) (Q t) (R t)
+  exact companion_injective k (M t) (P t) (Q t) (R t) hk
     (congrFun hb t) (congrFun hh.1 t) (congrFun hh.2 t)
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 20000000 in
 theorem scalar_third_derivative {M P Q R V : ℂ → ℂ} (k t W : ℂ)
     (hM : HasDerivAt M (V t) t) (hV : HasDerivAt V W t)
     (hP : HasDerivAt P (-2*k*Q t) t)
@@ -1836,7 +1836,7 @@ theorem scalar_third_derivative {M P Q R V : ℂ → ℂ} (k t W : ℂ)
   have hq : HasDerivAt (fun z => potential k (M z) (V z))
       (-2*M t*V t-Complex.I*W) t := by
     unfold potential
-    exact (((hM.pow 2).const_sub (-k^2)).sub (hV.const_mul Complex.I)).congr_deriv (by ring)
+    exact (((hM.pow 2).const_sub (-k^2)).sub (hV.const_mul Complex.I)).congr_deriv (by norm_num; ring)
   exact FHTMS10.companion_third t (upper_derivative k t hQ hR)
     (lower_derivative k t (V t) hM hP hQ hR) hq
 
@@ -1849,7 +1849,7 @@ namespace FHTMS27
 open Polynomial
 
 -- Finite Taylor truncations retain each coefficient below the cutoff.
-def trunc (a : ℕ → ℂ) (N : ℕ) : Polynomial ℂ :=
+noncomputable def trunc (a : ℕ → ℂ) (N : ℕ) : Polynomial ℂ :=
   ∑ i ∈ Finset.range N, monomial i (a i)
 
 theorem trunc_coeff (a : ℕ → ℂ) (N s : ℕ) :
@@ -1868,14 +1868,15 @@ theorem trunc_coeff (a : ℕ → ℂ) (N s : ℕ) :
       · subst s
         simp
       · have hs : ¬ s < N+1 := by omega
-        simp_all
+        have hn : N ≠ s := Ne.symm he
+        simp [h, hs, he, hn]
 
 -- A polynomial identity at every finite cutoff implies the coefficient law.
 theorem coefficient_from_truncations (a b : ℕ → ℂ)
     (h : ∀ N, trunc a N = trunc b N) : a = b := by
   funext s
   have hh := congrArg (fun p : Polynomial ℂ => p.coeff s) (h (s+1))
-  simpa only [trunc_coeff, Nat.lt_succ_self, if_true] using hh
+  simpa only [trunc_coeff, Nat.lt_succ_self, ite_true] using hh
 
 theorem rows_from_truncations (q : ℕ → ℂ) (b : ℕ → ℕ → ℂ)
     (h0 : b 0 0 = 1) (h1 : b 0 1 = 0) (h3 : b 0 3 = 0)
