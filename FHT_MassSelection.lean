@@ -1109,7 +1109,7 @@ theorem dust_family {M V : ℝ → ℝ} {T : ℝ} (K d : ℝ)
     have eq (u : ℝ) : (dustQ V u).eval k = -V u*k/2 := by
       simp [dustQ, Polynomial.eval_monomial]; ring
     have er (u : ℝ) : (dustR M K u).eval k = k^3-(M u^2/2+K/4)*k := by
-      simp [dustR, Polynomial.eval_monomial]
+      simp [dustR, Polynomial.eval_monomial]; ring
     simpa only [ep, eq, er] using FHTMS02.cubic_bloch K d k t (da t) (dv t)
 
 -- Common real roots are removed by the verified FHT normalization construction.
