@@ -844,7 +844,7 @@ theorem stationary_integer (r U v : ℝ) (hr : 0 < r) (s : StationaryJet (r*(r+1
   have hz : c (N-1+1) = 0 := by
     have he : N-1+1 = N := by omega
     simp [c, he, hc]
-  have hrec : ∀ j : ℕ, j ≤ N-1, 2*((j : ℂ)+1)*c (j+1) =
+  have hrec : ∀ j : ℕ, j ≤ N-1 → 2*((j : ℂ)+1)*c (j+1) =
       (2*(j : ℂ)+1)*((r : ℂ)*((r : ℂ)+1)-(j : ℂ)*((j : ℂ)+1))*c j := by
     intro j _
     dsimp [c]
@@ -855,11 +855,12 @@ theorem stationary_integer (r U v : ℝ) (hr : 0 < r) (s : StationaryJet (r*(r+1
 theorem stationary_odd_zero (n : ℕ) (hn : 0 < n) (U v : ℝ)
     (s : StationaryJet ((n : ℝ)*((n : ℝ)+1)) U v) : v = 0 := by
   obtain ⟨N,hN,hc,hd⟩ := s.finite
-  refine FHTMS08.odd_coefficient_forced_zero n hn s.c s.d v ?_ ?_ ?_ ?_ N hN hd
+  refine FHTMS08.odd_coefficient_forced_zero n (by omega) s.c s.d v ?_ ?_ ?_ ?_ N hN hd
   · rw [s.leading]; norm_num
   · exact stationary_initial s
   · exact stationary_even s
-  · intro j _; exact stationary_odd s j
+  · intro j _
+    simpa only [mul_assoc] using stationary_odd s j
 
 theorem stationary_dust_selection (r U D : ℝ) (hr : 0 < r) (hD : D ≠ 0)
     (s : StationaryJet (r*(r+1)) U (-D*r*(r-1)/4)) : r = 1 := by
