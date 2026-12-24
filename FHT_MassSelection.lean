@@ -1684,3 +1684,98 @@ end FHTMS22
 #print axioms FHTMS22.companion_injective
 #print axioms FHTMS22.upper_derivative
 #print axioms FHTMS22.diagonal_derivative
+
+namespace FHTMS24
+
+-- Coefficients indexed relative to the lower Laurent exponent.
+-- The four-term convolution is sufficient at offsets zero through three.
+def rhs (p : ℂ) (q b : ℕ → ℂ) (s : ℕ) : ℂ :=
+  (p-s)*(p-s+1)*(p-s+2)*b s +
+    ∑ i ∈ Finset.range (s+1),
+      (4*((s-i : ℕ) : ℂ)-4*p+2*(i : ℂ)-4)*q i*b (s-i)
+
+theorem rhs_zero (p : ℂ) (q b : ℕ → ℂ) :
+    rhs p q b 0 = (p+1)*(p*(p+2)-4*q 0)*b 0 := by
+  simp [rhs, Finset.sum_range_succ]
+  ring
+
+theorem rhs_one (p : ℂ) (q b : ℕ → ℂ) (hq : q 1 = 0) :
+    rhs p q b 1 = p*((p-1)*(p+1)-4*q 0)*b 1 := by
+  norm_num [rhs, Finset.sum_range_succ, hq]
+  ring
+
+theorem rhs_three (p : ℂ) (q b : ℕ → ℂ) (hq : q 1 = 0) (hb : b 1 = 0) :
+    rhs p q b 3 = (p-2)*((p-3)*(p-1)-4*q 0)*b 3+(2-4*p)*q 3*b 0 := by
+  norm_num [rhs, Finset.sum_range_succ, hq, hb]
+  ring
+
+-- The derivative on the next coefficient row has exponent -2(j+1)+s.
+structure LaurentRows (q : ℕ → ℂ) where
+  b : ℕ → ℕ → ℂ
+  initial : b 0 0 = 1
+  initialGap : b 0 1 = 0
+  initialOdd : b 0 3 = 0
+  recursion : ∀ j s : ℕ, 4*((s : ℂ)-2*((j : ℂ)+1))*b (j+1) s = rhs (2*(j : ℂ)) q (b j) s
+  terminal : ∃ N : ℕ, 1 ≤ N ∧ b N 0 = 0 ∧ b N 3 = 0
+
+theorem row_gap {q : ℕ → ℂ} (h : q 1 = 0) (S : LaurentRows q) : ∀ j, S.b j 1 = 0 := by
+  intro j
+  induction j with
+  | zero => exact S.initialGap
+  | succ j ih =>
+    have hh := S.recursion j 1
+    rw [rhs_one _ _ _ h, ih, mul_zero] at hh
+    have hn : 4*((1 : ℂ)-2*((j : ℂ)+1)) ≠ 0 := by
+      intro hz
+      have hr := congrArg Complex.re hz
+      simp [Complex.mul_re, Complex.sub_re, Complex.add_re] at hr
+      have hj : 0 ≤ (j : ℝ) := by positivity
+      linarith
+    exact (mul_eq_zero.mp hh).resolve_left hn
+
+theorem row_even {q : ℕ → ℂ} (S : LaurentRows q) (j : ℕ) :
+    2*((j : ℂ)+1)*S.b (j+1) 0 = (2*(j : ℂ)+1)*(q 0-(j : ℂ)*((j : ℂ)+1))*S.b j 0 := by
+  have h := S.recursion j 0
+  rw [rhs_zero] at h
+  push_cast at h
+  linear_combination -h/4
+
+theorem row_odd {q : ℕ → ℂ} (hq : q 1 = 0) (S : LaurentRows q) (j : ℕ) :
+    4*(2*(j : ℂ)-1)*S.b (j+1) 3 =
+      (2*(j : ℂ)-2)*(4*q 0-(2*(j : ℂ)-3)*(2*(j : ℂ)-1))*S.b j 3+
+      (8*(j : ℂ)-2)*q 3*S.b j 0 := by
+  have h := S.recursion j 3
+  rw [rhs_three _ _ _ hq (row_gap hq S j)] at h
+  push_cast at h
+  linear_combination -h
+
+theorem row_initial_odd {q : ℕ → ℂ} (hq : q 1 = 0) (S : LaurentRows q) :
+    S.b 1 3 = q 3*S.b 0 0/2 := by
+  have h := row_odd hq S 0
+  norm_num [S.initialOdd] at h
+  linear_combination -h/4
+
+theorem laurent_selection (r D : ℝ) (hr : 0 < r) (hD : D ≠ 0)
+    (q : ℕ → ℂ) (hA : q 0 = ((r*(r+1) : ℝ) : ℂ)) (hg : q 1 = 0)
+    (hv : q 3 = Complex.I*((-D*r*(r-1)/4 : ℝ) : ℂ)) (S : LaurentRows q) : r = 1 := by
+  obtain ⟨N,hN,hc,hd⟩ := S.terminal
+  refine FHTMS10.complex_dust_selection r D hr hD (fun j => S.b j 0) (fun j => S.b j 3)
+    N hN S.initial ?_ hc hd ?_ ?_
+  · rw [← hv]
+    exact row_initial_odd hg S
+  · intro j
+    rw [← hA]
+    exact row_even S j
+  · intro j _
+    rw [← hA, ← hv]
+    exact row_odd hg S j
+
+end FHTMS24
+#print axioms FHTMS24.rhs_zero
+#print axioms FHTMS24.rhs_one
+#print axioms FHTMS24.rhs_three
+#print axioms FHTMS24.row_gap
+#print axioms FHTMS24.row_even
+#print axioms FHTMS24.row_odd
+#print axioms FHTMS24.row_initial_odd
+#print axioms FHTMS24.laurent_selection
