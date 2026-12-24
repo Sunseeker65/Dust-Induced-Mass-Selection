@@ -1899,3 +1899,72 @@ end FHTMS27
 #print axioms FHTMS27.trunc_coeff
 #print axioms FHTMS27.coefficient_from_truncations
 #print axioms FHTMS27.rows_from_truncations
+
+namespace FHTMS28
+open Polynomial
+
+-- The complex spectral first integral eliminates the need to integrate
+-- the stationary recursion separately at every degree.
+theorem complex_spectral_integral {q b c d : ℂ → ℂ} (t : ℂ)
+    (hq : HasDerivAt q (deriv q t) t)
+    (hb : HasDerivAt b (c t) t)
+    (hc : HasDerivAt c (d t) t)
+    (hd : HasDerivAt d (4*q t*c t+2*deriv q t*b t) t) :
+    HasDerivAt (fun s => c s^2-2*b s*d s+4*q s*b s^2) 0 t := by
+  apply (((hc.pow 2).sub ((hb.const_mul 2).mul hd)).add
+    ((hq.const_mul 4).mul (hb.pow 2))).congr_deriv
+  norm_num; ring
+
+-- The normalized reversed spectral polynomial has constant term one.
+-- The two endpoint contributions to its square are therefore linear
+-- in the next coefficient, while the interior uses only lower degrees.
+theorem square_next (B : Polynomial ℂ) (hB : B.coeff 0 = 1) (n : ℕ) :
+    (B*B).coeff (n+1) = 2*B.coeff (n+1) +
+      ∑ i ∈ Finset.range n, B.coeff (i+1)*B.coeff (n-i) := by
+  rw [Polynomial.coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
+    Finset.sum_range_succ]
+  rw [Finset.sum_range_succ']
+  simp only [Nat.sub_self, Nat.sub_zero, hB, one_mul, mul_one]
+  have he : (∑ i ∈ Finset.range n, B.coeff (i+1)*B.coeff (n+1-(i+1))) =
+      ∑ i ∈ Finset.range n, B.coeff (i+1)*B.coeff (n-i) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    congr 2
+    omega
+  rw [he]
+  ring
+
+-- Reversal of the conserved polynomial identity in the energy variable.
+-- C is the reversed spectral constant; J and H are the first and second
+-- time derivatives of the normalized reversed polynomial B.
+theorem next_from_integral (q : ℂ) (B J H S : Polynomial ℂ)
+    (hB : B.coeff 0 = 1)
+    (h : C 4*(B*B) + X*(C 2*(B*H)-J*J-C (4*q)*(B*B)) = S)
+    (n : ℕ) :
+    8*B.coeff (n+1) = S.coeff (n+1) -
+      4*(∑ i ∈ Finset.range n, B.coeff (i+1)*B.coeff (n-i)) -
+      2*(B*H).coeff n + (J*J).coeff n + 4*q*(B*B).coeff n := by
+  have hh := congrArg (fun p : Polynomial ℂ => p.coeff (n+1)) h
+  simp only [coeff_add, coeff_sub, coeff_C_mul, coeff_X_mul] at hh
+  rw [square_next B hB n] at hh
+  linear_combination hh
+
+-- All products on the right of the preceding identity depend only on
+-- coefficients at indices at most n, not on the unknown next coefficient.
+theorem product_prefix (B J B₁ J₁ : Polynomial ℂ) (n : ℕ)
+    (hb : ∀ i ≤ n, B.coeff i = B₁.coeff i)
+    (hj : ∀ i ≤ n, J.coeff i = J₁.coeff i) :
+    (B*J).coeff n = (B₁*J₁).coeff n := by
+  rw [Polynomial.coeff_mul, Polynomial.coeff_mul,
+    Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk,
+    Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+  apply Finset.sum_congr rfl
+  intro i hi
+  have hi' := Finset.mem_range.mp hi
+  rw [hb i (by omega), hj (n-i) (by omega)]
+
+end FHTMS28
+#print axioms FHTMS28.complex_spectral_integral
+#print axioms FHTMS28.square_next
+#print axioms FHTMS28.next_from_integral
+#print axioms FHTMS28.product_prefix
