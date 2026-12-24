@@ -1290,3 +1290,80 @@ theorem dust_uniform_rapid {M V : ℝ → ℝ} {T τ : ℝ} (K d : ℝ)
 end FHTMS13
 #print axioms FHTMS13.dust_reference_geometry
 #print axioms FHTMS13.dust_uniform_rapid
+
+namespace FHTMS14
+
+-- Local reciprocal chart: analytic regularity is an explicit input.
+theorem reciprocal_meromorphic (b : ℂ → ℂ) (z : ℂ)
+    (hb : AnalyticAt ℂ b z) : MeromorphicAt (fun t => 1/b t) z := by
+  exact LemScalar.crossing_meromorphic_quotient b (fun _ => 1) z hb analyticAt_const
+
+theorem reciprocal_simple_crossing (b : ℂ → ℂ) (z w L : ℂ)
+    (hL : L ≠ 0) (hb : HasDerivAt b w z) (hw : w^2 = -L) : deriv b z ≠ 0 := by
+  rw [hb.deriv]
+  intro h
+  rw [h] at hw
+  exact hL (by linear_combination hw)
+
+-- Energy conservation for the regular complex reciprocal equation.
+theorem reciprocal_energy_derivative {b w : ℂ → ℂ} (C D K L z : ℂ)
+    (hb : HasDerivAt b (w z) z)
+    (hw : HasDerivAt w (2*C*b z^3+3*D/2*b z^2-K*b z) z) :
+    HasDerivAt (fun t => w t^2-C*b t^4-D*b t^3+K*b t^2+L) 0 z := by
+  exact (((((hw.pow 2).sub ((hb.pow 4).const_mul C)).sub
+    ((hb.pow 3).const_mul D)).add ((hb.pow 2).const_mul K)).add_const L).congr_deriv (by ring)
+
+-- Inverse Laurent coefficient and Miura odd coefficient, in one calculation.
+theorem dust_miura_odd (s c u D r : ℂ) (hs : s ≠ 0)
+    (h : s*u+c/s = 0) (hc : c = D*s^2/8) :
+    2*r^2*u-2*r*u = -D*r*(r-1)/4 := by
+  rw [FHTMS12.inverse_jet_quadratic s c u D hs h hc]
+  ring
+
+end FHTMS14
+#print axioms FHTMS14.reciprocal_meromorphic
+#print axioms FHTMS14.reciprocal_simple_crossing
+#print axioms FHTMS14.reciprocal_energy_derivative
+#print axioms FHTMS14.dust_miura_odd
+
+namespace FHTMS15
+open MeasureTheory FHTLSeries FHTLCompletion FHTN12A FHTN13E FHTN13F FHTNTorusLattice
+open FHTNTorusFourier FHTN3Wavefront
+open scoped Matrix.Norms.L2Operator
+
+-- Sampling a single rapidly decaying difference at every length.
+theorem uniform_to_sample {M : ℝ → ℝ} {T τ : ℝ} (G : GeneralCertificate M T τ)
+    (h : ∀ N : ℕ, ∃ K C : ℝ, 1≤K ∧ 0≤C ∧ ∀ k>K,
+      ‖FHTMResonance.selected G k-FHTMResonance.reference G k‖ ≤ C*(k⁻¹)^N)
+    (θ : Shift) (l : ℝ) : RapidSample G θ l := by
+  intro N
+  obtain ⟨K,C,hK,hC,hN⟩ := h N
+  exact ⟨K,C,hK,hC,fun m hm => hN _ hm⟩
+
+-- Smooth physical coefficients and geometric wavefront equality for the same certificate.
+theorem uniform_geometric_torus {M : ℝ → ℝ} {T τ : ℝ} (G : GeneralCertificate M T τ)
+    (hM : Smooth M) (hT : 0<T) (hp : Function.Periodic M T)
+    (h : ∀ N : ℕ, ∃ K C : ℝ, 1≤K ∧ 0≤C ∧ ∀ k>K,
+      ‖FHTMResonance.selected G k-FHTMResonance.reference G k‖ ≤ C*(k⁻¹)^N)
+    (θ : Shift) (hθ : ∀ j, |θ j|≤1) (l : ℝ) (hl : 0<l)
+    (e : FHTN7.PSpace ≃L[ℝ] FHTN12A.E) :
+    FHTNTorusCriterion.SmoothPhysicalCoefficients G θ l ∧
+    matrixWavefront e (FHTN11.chosen θ hθ l hl G)=torusGeometricRelation l e := by
+  have hR := uniform_to_sample G h θ l
+  exact ⟨FHTNTorusCriterion.rapid_to_smooth G θ hθ l hl hR hM hT hp,
+    FHTN23H.torus_chosen_geometric_hadamard G hM hT hp θ hθ l hl hR e⟩
+
+-- QAR AX79 proof, in the general Dirac coordinate space of FHT.
+theorem smooth_difference_wavefront {X : Type*} [NormedAddCommGroup X]
+    [InnerProductSpace ℝ X] [FiniteDimensional ℝ X] [MeasurableSpace X] [BorelSpace X]
+    (W V : TemperedDistribution X ℂ) (K : X → ℂ)
+    (hK : ContDiff ℝ ((⊤ : ENat) : WithTop ENat) K) (h : SmoothDifference W V K) :
+    wavefront W = wavefront V := by
+  ext p
+  change (p.2 ≠ 0 ∧ ¬ RegularAt W p.1 p.2) ↔ (p.2 ≠ 0 ∧ ¬ RegularAt V p.1 p.2)
+  rw [regularAt_smooth_transfer W V K hK h]
+
+end FHTMS15
+#print axioms FHTMS15.uniform_to_sample
+#print axioms FHTMS15.uniform_geometric_torus
+#print axioms FHTMS15.smooth_difference_wavefront
