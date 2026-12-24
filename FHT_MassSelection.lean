@@ -1561,3 +1561,50 @@ theorem dust_geometric_all_tori {M V : ℝ → ℝ} {T τ : ℝ} (K d : ℝ)
 end FHTMS18
 #print axioms FHTMS18.dust_geometric_rapid
 #print axioms FHTMS18.dust_geometric_all_tori
+
+namespace FHTMS19
+open Filter
+open scoped Topology
+
+theorem local_meromorphic_crossing (C D K L v : ℂ) (hv : v ≠ 0) (hL : v^2 = -L) :
+    ∃ b w : ℂ → ℂ, AnalyticAt ℂ b 0 ∧ AnalyticAt ℂ w 0 ∧ b 0 = 0 ∧
+      deriv b 0 = v ∧ MeromorphicAt (fun z => 1 / b z) 0 ∧
+      (∀ᶠ z in 𝓝 (0 : ℂ), HasDerivAt b (w z) z ∧
+        HasDerivAt w (2*C*(b z)^3+3*D/2*(b z)^2-K*b z) z ∧
+        (w z)^2=C*(b z)^4+D*(b z)^3-K*(b z)^2-L) := by
+  obtain ⟨b,w,hb,hw,hb0,hw0,h⟩ := FHTMS16.reciprocal_crossing C D K L v hv hL
+  have h0 := Filter.Eventually.self_of_nhds h
+  exact ⟨b,w,hb,hw,hb0,h0.1.deriv.trans hw0,FHTMS14.reciprocal_meromorphic b 0 hb,h⟩
+end FHTMS19
+#print axioms FHTMS19.local_meromorphic_crossing
+
+namespace FHTMS20
+open Polynomial
+
+-- Extract the spectral recursion from a polynomial identity, rather than
+-- postulating a recursion on the individual spectral coefficients.
+theorem spectral_coefficient (q v : ℂ) (B J H : Polynomial ℂ)
+    (h : H - C (4*q)*J + C 4 * (X*J) - C (2*v)*B = 0) (n : ℕ) :
+    4*J.coeff n = -H.coeff (n+1)+4*q*J.coeff (n+1)+2*v*B.coeff (n+1) := by
+  have hh := congrArg (fun p : Polynomial ℂ => p.coeff (n+1)) h
+  simp only [coeff_sub, coeff_add, coeff_C_mul, coeff_X_mul, coeff_zero] at hh
+  linear_combination hh
+
+theorem spectral_terminal (q v : ℂ) (B J H : Polynomial ℂ)
+    (h : H - C (4*q)*J + C 4 * (X*J) - C (2*v)*B = 0) :
+    H.coeff 0 = 4*q*J.coeff 0+2*v*B.coeff 0 := by
+  have hh := congrArg (fun p : Polynomial ℂ => p.coeff 0) h
+  simp [coeff_sub, coeff_add, coeff_C_mul] at hh
+  linear_combination hh
+
+theorem spectral_top (q v : ℂ) (B J H : Polynomial ℂ) (g : ℕ)
+    (h : H - C (4*q)*J + C 4 * (X*J) - C (2*v)*B = 0)
+    (hb : B.coeff (g+1)=0) (hj : J.coeff (g+1)=0) (hh : H.coeff (g+1)=0) :
+    J.coeff g = 0 := by
+  have he := spectral_coefficient q v B J H h g
+  rw [hb,hj,hh] at he
+  linear_combination he / 4
+end FHTMS20
+#print axioms FHTMS20.spectral_coefficient
+#print axioms FHTMS20.spectral_terminal
+#print axioms FHTMS20.spectral_top
