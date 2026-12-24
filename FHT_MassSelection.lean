@@ -915,13 +915,16 @@ theorem companion_second {a b c q : ℂ → ℂ} (t : ℂ)
     HasDerivAt (fun z => -2*a z) (2*q t*b t-2*c t) t := by
   exact (ha.const_mul (-2)).congr_deriv (by ring)
 
+set_option maxHeartbeats 2000000 in
 theorem companion_third {a b c q Q : ℂ → ℂ} (t : ℂ)
     (hb : HasDerivAt b (-2*a t) t)
     (hc : HasDerivAt c (2*q t*a t) t)
     (hq : HasDerivAt q (Q t) t) :
     HasDerivAt (fun z => 2*q z*b z-2*c z)
       (4*q t*(-2*a t)+2*Q t*b t) t := by
-  exact (((hq.mul hb).const_mul 2).sub (hc.const_mul 2)).congr_deriv (by ring)
+  have hd := ((hq.mul hb).const_mul (2 : ℂ)).sub (hc.const_mul (2 : ℂ))
+  apply hd.congr_deriv
+  ring
 
 theorem companion_nontrivial {a b c q : ℂ → ℂ}
     (hb : b = 0) (h1 : ∀ t, HasDerivAt b (-2*a t) t)
@@ -931,6 +934,7 @@ theorem companion_nontrivial {a b c q : ℂ → ℂ}
     have h := (h1 t).deriv
     rw [hb] at h
     have hz : (0 : ℂ) = -2*a t := by simpa using h
+    change a t = 0
     linear_combination hz / 2
   refine ⟨ha, ?_⟩
   funext t
