@@ -1696,7 +1696,7 @@ def rhs (p : ℂ) (q b : ℕ → ℂ) (s : ℕ) : ℂ :=
 
 theorem rhs_zero (p : ℂ) (q b : ℕ → ℂ) :
     rhs p q b 0 = (p+1)*(p*(p+2)-4*q 0)*b 0 := by
-  simp [rhs, Finset.sum_range_succ]
+  simp [rhs]
   ring
 
 theorem rhs_one (p : ℂ) (q b : ℕ → ℂ) (hq : q 1 = 0) :
@@ -1752,7 +1752,8 @@ theorem row_odd {q : ℕ → ℂ} (hq : q 1 = 0) (S : LaurentRows q) (j : ℕ) :
 theorem row_initial_odd {q : ℕ → ℂ} (hq : q 1 = 0) (S : LaurentRows q) :
     S.b 1 3 = q 3*S.b 0 0/2 := by
   have h := row_odd hq S 0
-  norm_num [S.initialOdd] at h
+  rw [S.initialOdd] at h
+  simp only [Nat.cast_zero, zero_add] at h
   linear_combination -h/4
 
 theorem laurent_selection (r D : ℝ) (hr : 0 < r) (hD : D ≠ 0)
