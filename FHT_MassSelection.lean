@@ -1190,3 +1190,103 @@ theorem dust_orbit_injective {a v : ℝ → ℝ} (C0 D K L : ℝ)
 end FHTMS11
 #print axioms FHTMS11.dust_orbit_derivative
 #print axioms FHTMS11.dust_orbit_injective
+
+namespace FHTMS12
+
+-- GLT energy calculation, extended to the dust term.
+theorem dust_kdv_energy (a v C K L D : ℝ)
+    (h : v^2 = C+D*a-K*a^2-L*a^4) :
+    (-4*L*a*v)^2 = 2*(-2*L*a^2)^3-4*K*(-2*L*a^2)^2
+      -8*L*C*(-2*L*a^2)+16*L^2*D*a^3 := by
+  calc
+    (-4*L*a*v)^2 = 16*L^2*a^2*v^2 := by ring
+    _ = 16*L^2*a^2*(C+D*a-K*a^2-L*a^4) := by rw [h]
+    _ = _ := by ring
+
+theorem dust_kdv_obstruction (a v C K L D : ℝ)
+    (ha : a ≠ 0) (hL : L ≠ 0) (hD : D ≠ 0)
+    (h : v^2 = C+D*a-K*a^2-L*a^4) :
+    (-4*L*a*v)^2 ≠ 2*(-2*L*a^2)^3-4*K*(-2*L*a^2)^2
+      -8*L*C*(-2*L*a^2) := by
+  intro he
+  have hh := dust_kdv_energy a v C K L D h
+  have hz : 16*L^2*D*a^3 = 0 := by linarith
+  exact (mul_ne_zero (mul_ne_zero (mul_ne_zero (by norm_num) (pow_ne_zero 2 hL)) hD) (pow_ne_zero 3 ha)) hz
+
+-- Regular reciprocal equation at a complex crossing.
+theorem crossing_acceleration (C D K : ℂ) (b : ℂ) (hb : b = 0) :
+    2*C*b^3+3*D/2*b^2-K*b = 0 := by simp [hb]
+
+theorem crossing_velocity (C D K L w : ℂ)
+    (h : w^2 = C*0^4+D*0^3-K*0^2-L) : w^2 = -L := by
+  simpa using h
+
+-- Coefficient identities from the regular reciprocal ODE.
+theorem reciprocal_cubic (K s c : ℂ) (h : 6*c = -K*s) :
+    c = -K*s/6 := by linear_combination h/6
+
+theorem reciprocal_quartic (D s c : ℂ) (h : 12*c = 3*D/2*s^2) :
+    c = D*s^2/8 := by linear_combination h/12
+
+theorem inverse_jet_constant (s u : ℂ) (hs : s ≠ 0) (h : s*u = 0) : u = 0 :=
+  (mul_eq_zero.mp h).resolve_left hs
+
+theorem inverse_jet_linear (s c u : ℂ) (hs : s ≠ 0)
+    (h : s*u+c/s = 0) : u = -c/s^2 := by
+  apply (eq_div_iff (pow_ne_zero 2 hs)).2
+  field_simp [hs] at h
+  linear_combination h
+
+theorem inverse_jet_quadratic (s c u D : ℂ) (hs : s ≠ 0)
+    (h : s*u+c/s = 0) (hc : c = D*s^2/8) : u = -D/8 := by
+  have hh := inverse_jet_linear s c u hs h
+  rw [hc] at hh
+  calc
+    u = -(D*s^2/8)/s^2 := hh
+    _ = -D/8 := by field_simp [hs]
+
+end FHTMS12
+#print axioms FHTMS12.dust_kdv_energy
+#print axioms FHTMS12.dust_kdv_obstruction
+#print axioms FHTMS12.crossing_acceleration
+#print axioms FHTMS12.crossing_velocity
+#print axioms FHTMS12.reciprocal_cubic
+#print axioms FHTMS12.reciprocal_quartic
+#print axioms FHTMS12.inverse_jet_constant
+#print axioms FHTMS12.inverse_jet_linear
+#print axioms FHTMS12.inverse_jet_quadratic
+
+namespace FHTMS13
+open MeasureTheory FHTLSeries FHTLCompletion FHTN12A FHTN13E FHTN13F FHTNTorusLattice
+open scoped Matrix.Norms.L2Operator
+
+-- Construct the reference certificate rather than assuming it exists.
+theorem dust_reference_geometry {M : ℝ → ℝ} {T τ : ℝ}
+    (hM : Smooth M) (hT : 0<T) (hτ : 0<τ) (hp : Function.Periodic M T) :
+    ∃ G : GeneralCertificate M T τ,
+      (∀ e : FHTN7.PSpace ≃L[ℝ] FHTN12A.E,
+        matrixWavefront e (FHTN4Position.referencePosition G)=geometricRelation e) ∧
+      (∀ (θ : Shift) (hθ : ∀ j, |θ j|≤1) (l : ℝ) (hl : 0<l)
+        (e : FHTN7.PSpace ≃L[ℝ] FHTN12A.E),
+        matrixWavefront e (FHTN11.reference θ hθ l hl G)=torusGeometricRelation l e) := by
+  obtain ⟨G⟩ := general_analytic_completion M hM T τ hT hτ hp
+  exact ⟨G, fun e => FHTN23H.continuum_reference_geometric_hadamard G hM hT hp e,
+    fun θ hθ l hl e => FHTN23H.torus_reference_geometric_hadamard G hM hT hp θ hθ l hl e⟩
+
+-- The same normalized invariant works for every order and every torus.
+theorem dust_uniform_rapid {M V : ℝ → ℝ} {T τ : ℝ} (K d : ℝ)
+    (hd : d ≠ 0) (hT : 0<T) (hτ : 0<τ) (hM : Smooth M) (hV : Smooth V)
+    (hp : Function.Periodic M T) (hv : Function.Periodic V T)
+    (da : ∀ t, HasDerivAt M (V t) t)
+    (dv : ∀ t, HasDerivAt V (d-K*M t-2*M t^3) t) :
+    ∃ (I : FHTN66PolynomialDecay.NormalizedInvariant M T)
+      (F : FHTKClosure.FlowCertificate (FHTLReference.auxMass M τ) 0),
+      ∀ N : ℕ, ∃ K C : ℝ, 1≤K ∧ 0≤C ∧ ∀ k>K,
+        ‖FHTKClosure.algebraicProjector I.inv.P I.inv.Q I.inv.R k 0-FHTLReference.reference F k‖ ≤ C*(k⁻¹)^N := by
+  obtain ⟨I⟩ := FHTMS11.dust_normalized K d hd hT hM hV hp hv da dv
+  obtain ⟨F⟩ := FHTLReference.reference_exists M hM T τ hT hτ hp
+  exact ⟨I,F,FHTN66PolynomialDecay.normalized_reference_rapid hM I τ hτ F⟩
+
+end FHTMS13
+#print axioms FHTMS13.dust_reference_geometry
+#print axioms FHTMS13.dust_uniform_rapid
