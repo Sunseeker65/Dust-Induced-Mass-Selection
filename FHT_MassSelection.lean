@@ -2049,3 +2049,42 @@ end FHTMS29
 #print axioms FHTMS29.meromorphic_sum
 #print axioms FHTMS29.meromorphic_product_coeff
 #print axioms FHTMS29.meromorphic_coefficients
+
+namespace FHTMS30
+
+-- Local coefficients of q = -r^2*u^2 + I*r*u' at a pole of residue I.
+theorem miura_pole (r : ℂ) :
+    -r^2*Complex.I^2-Complex.I*r*Complex.I = r*(r+1) := by
+  linear_combination (-r^2-r)*Complex.I_sq
+
+theorem miura_linear (r δ : ℂ) :
+    -r^2*(2*Complex.I*(-δ/8))+Complex.I*r*(2*(-δ/8)) =
+      Complex.I*δ*r*(r-1)/4 := by
+  ring
+
+-- Conditional on the local odd-coefficient rigidity of the potential.
+theorem selection_from_odd (r δ : ℝ) (hr : 0 < r) (hd : δ ≠ 0)
+    (h : Complex.I*((δ*r*(r-1)/4 : ℝ) : ℂ) = 0) : r = 1 := by
+  have hI : Complex.I ≠ 0 := Complex.I_ne_zero
+  have hz := (mul_eq_zero.mp h).resolve_left hI
+  have hzR := congrArg Complex.re hz
+  simp only [Complex.ofReal_re, Complex.zero_re] at hzR
+  have hp : δ*r*(r-1) = 0 := by linarith
+  have hδr : δ*r ≠ 0 := mul_ne_zero hd (ne_of_gt hr)
+  have hh := (mul_eq_zero.mp hp).resolve_left hδr
+  linarith
+
+-- Connect the positive-sign Miura convention to the existing row theorem.
+theorem selection_from_rows (r δ : ℝ) (hr : 0 < r) (hd : δ ≠ 0)
+    (q : ℕ → ℂ) (hA : q 0 = ((r*(r+1) : ℝ) : ℂ)) (hg : q 1 = 0)
+    (hv : q 3 = Complex.I*((δ*r*(r-1)/4 : ℝ) : ℂ))
+    (S : FHTMS24.LaurentRows q) : r = 1 := by
+  apply FHTMS24.laurent_selection r (-δ) hr (neg_ne_zero.mpr hd) q hA hg _ S
+  rw [hv]
+  ring
+
+end FHTMS30
+#print axioms FHTMS30.miura_pole
+#print axioms FHTMS30.miura_linear
+#print axioms FHTMS30.selection_from_odd
+#print axioms FHTMS30.selection_from_rows
