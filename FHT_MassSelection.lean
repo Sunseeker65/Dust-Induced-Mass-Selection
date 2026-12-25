@@ -3011,10 +3011,10 @@ theorem polynomial_row_selection (r D : ℝ) (hr : 0<r) (hD : D≠0)
   · simp [h0]
   · change (b 0).coeff 1 = 0
     rw [h0]
-    simp [Polynomial.coeff_C]
+    norm_num
   · change (b 0).coeff 3 = 0
     rw [h0]
-    simp [Polynomial.coeff_C]
+    norm_num
   · obtain ⟨N,hN,hz⟩ := ht
     exact ⟨N,hN,by simp [hz],by simp [hz]⟩
   · intro j s hs
@@ -3022,3 +3022,70 @@ theorem polynomial_row_selection (r D : ℝ) (hr : 0<r) (hD : D≠0)
 
 end FHTMS56
 #print axioms FHTMS56.polynomial_row_selection
+
+
+namespace FHTMS57
+-- A quartic square with vanishing cubic coefficient has vanishing linear coefficient.
+theorem quartic_square_obstruction (u v w D L : ℂ) (hL : L ≠ 0)
+    (h4 : u^2 = -L) (h3 : 2*u*v = 0) (h1 : 2*v*w = D) : D = 0 := by
+  have hu : u ≠ 0 := by
+    intro hz
+    apply hL
+    simpa [hz] using h4.symm
+  have hv : v = 0 := by
+    rcases mul_eq_zero.mp h3 with hh | hh
+    · exact False.elim ((mul_ne_zero (by norm_num) hu) hh)
+    · exact hh
+  simpa [hv] using h1.symm
+
+theorem quartic_square_impossible (u v w D L : ℂ) (hL : L ≠ 0) (hD : D ≠ 0)
+    (h4 : u^2 = -L) (h3 : 2*u*v = 0) (h1 : 2*v*w = D) : False :=
+  hD (quartic_square_obstruction u v w D L hL h4 h3 h1)
+end FHTMS57
+#print axioms FHTMS57.quartic_square_obstruction
+#print axioms FHTMS57.quartic_square_impossible
+
+namespace FHTMS58
+open FHTMS37
+-- Two distinct velocities on each regular fiber suffice for global transfer.
+theorem distinct_fiber_zero (w : Polynomial ℂ) (p : Pair) (s : Set ℂ)
+    (hs : s.Infinite) (h : ∀ x ∈ s, ∃ v u : ℂ, v ≠ u ∧
+      v^2 = w.eval x ∧ u^2 = w.eval x ∧ ev x v p = 0 ∧ ev x u p = 0) : p = 0 := by
+  apply FHTMS38.pair_zero_of_branches p s hs
+  intro x hx
+  obtain ⟨v,u,hn,hv,hu,hp,hq⟩ := h x hx
+  have ho := FHTMS53.opposite_velocity v u (hv.trans hu.symm) hn
+  have hvn : v ≠ 0 := by
+    intro hz
+    apply hn
+    rw [ho,hz,neg_zero]
+  exact ⟨v,hvn,hp,by rw [← ho]; exact hq⟩
+end FHTMS58
+#print axioms FHTMS58.distinct_fiber_zero
+
+namespace FHTMS59
+open FHTMS55
+-- Multiplication by the shifted Euler factors gives the full third derivative row.
+theorem third_row_balance (p : ℂ) (b c : Polynomial ℂ) (s : ℕ)
+    (h : E (p+2) (E (p+1) (E p b)) = c) :
+    c.coeff s = ((s:ℂ)-p-2)*((s:ℂ)-p-1)*((s:ℂ)-p)*b.coeff s := by
+  rw [← h,E_three]
+
+theorem first_row_balance (p : ℂ) (b c : Polynomial ℂ) (s : ℕ)
+    (h : E p b = c) : c.coeff s = ((s:ℂ)-p)*b.coeff s := by
+  rw [← h,E_coeff]
+end FHTMS59
+#print axioms FHTMS59.third_row_balance
+#print axioms FHTMS59.first_row_balance
+
+namespace FHTMS60
+-- The pole coefficient forces the physical mass once the odd term vanishes.
+theorem physical_odd_rigidity (m l D : ℝ) (hm : 0 < m) (hl : 0 < l)
+    (hD : D ≠ 0) (h : D*(m/Real.sqrt l)*(m/Real.sqrt l-1)=0) : m=Real.sqrt l := by
+  have hs : 0 < Real.sqrt l := Real.sqrt_pos.2 hl
+  have hr : 0 < m/Real.sqrt l := div_pos hm hs
+  have hz := (mul_eq_zero.mp h).resolve_left (mul_ne_zero hD (ne_of_gt hr))
+  have he : m/Real.sqrt l = 1 := sub_eq_zero.mp hz
+  simpa only [one_mul] using (div_eq_iff (ne_of_gt hs)).mp he
+end FHTMS60
+#print axioms FHTMS60.physical_odd_rigidity
