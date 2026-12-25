@@ -2752,3 +2752,156 @@ theorem stationary_pair_zero (w g : Polynomial ℂ) (q b : Pair) (e : ℂ)
 
 end FHTMS48
 #print axioms FHTMS48.stationary_pair_zero
+
+namespace FHTMS49
+open FHTMS37 FHTMS39 FHTMS41
+
+set_option maxHeartbeats 2000000 in
+theorem next_congr (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ)
+    (p r : ℕ → Pair) (n : ℕ) (h : ∀ i ≤ n, p i = r i) :
+    next w g q S p n = next w g q S r n := by
+  have hc (f f' : Pair → Pair) :
+      conv w (fun i => f (p i)) (fun i => f' (p i)) n =
+      conv w (fun i => f (r i)) (fun i => f' (r i)) n := by
+    unfold conv
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hh := Finset.mem_range.mp hi
+    rw [h i (by omega), h (n-i) (by omega)]
+  have hs : (∑ i ∈ Finset.range n, mul w (p (i+1)) (p (n-i))) =
+      ∑ i ∈ Finset.range n, mul w (r (i+1)) (r (n-i)) := by
+    apply Finset.sum_congr rfl
+    intro i hi
+    have hh := Finset.mem_range.mp hi
+    rw [h (i+1) (by omega), h (n-i) (by omega)]
+  unfold next
+  rw [hs, ← show (fun i => id (p i)) = p from rfl,
+    hc id (fun b => jet w g b 2), hc (fun b => jet w g b 1) (fun b => jet w g b 1)]
+  rw [show conv w p p n = conv w r r n from hc id id]
+
+noncomputable def coefficients (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ) (n : ℕ) : Pair :=
+  match n with
+  | 0 => (Polynomial.C 1,0)
+  | k+1 => next w g q S (fun i => if h : i < k+1 then coefficients w g q S i else 0) k
+termination_by n
+
+theorem coefficients_zero (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ) :
+    coefficients w g q S 0 = (Polynomial.C 1,0) := by
+  rw [coefficients]
+
+theorem coefficients_succ (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ) (n : ℕ) :
+    coefficients w g q S (n+1) = next w g q S (coefficients w g q S) n := by
+  rw [coefficients]
+  apply next_congr
+  intro i hi
+  simp only [dif_pos (show i < n+1 by omega)]
+
+end FHTMS49
+#print axioms FHTMS49.next_congr
+#print axioms FHTMS49.coefficients_zero
+#print axioms FHTMS49.coefficients_succ
+
+namespace FHTMS50
+open FHTMS37 FHTMS39 FHTMS41 FHTMS49
+
+theorem canonical_reconstruction (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ)
+    (a v : ℂ → ℂ) (B J H : ℂ → Polynomial ℂ)
+    (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (g.eval (a t)) t)
+    (he : ∀ t, (v t)^2=w.eval (a t))
+    (h0 : ∀ t, (B t).coeff 0=1)
+    (hj : ∀ i t, (J t).coeff i=deriv (fun s => (B s).coeff i) t)
+    (hh : ∀ i t, (H t).coeff i=deriv (fun s => (J s).coeff i) t)
+    (hi : ∀ t, Polynomial.C 4*(B t*B t)+Polynomial.X*(Polynomial.C 2*(B t*H t)-J t*J t-
+      Polynomial.C (4*ev (a t) (v t) q)*(B t*B t))=S) :
+    ∀ n t, ev (a t) (v t) (coefficients w g q S n)=(B t).coeff n := by
+  exact FHTMS45.reconstruct w g q S (coefficients w g q S) a v B J H ha hv he
+    (coefficients_zero w g q S) (coefficients_succ w g q S) h0 hj hh hi
+
+theorem terminal_pair (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ) (n : ℕ)
+    (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v ≠ 0 ∧ ev x v (coefficients w g q S n)=0 ∧
+      ev x (-v) (coefficients w g q S n)=0) : coefficients w g q S n=0 :=
+  FHTMS38.pair_zero_of_branches _ s hs h
+
+end FHTMS50
+#print axioms FHTMS50.canonical_reconstruction
+#print axioms FHTMS50.terminal_pair
+
+namespace FHTMS51
+open Filter Topology FHTMS37 FHTMS39
+
+theorem branch_stationary_pole (c d k l w0 : ℂ) (hw : w0≠0) (hl : w0^2= -l)
+    (q b : Pair) (e : ℂ) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v≠0 ∧ v^2=(W c d k l).eval x ∧
+      ev x v (stationary (W c d k l) (G d k l) q b e)=0 ∧
+      ev x (-v) (stationary (W c d k l) (G d k l) q b e)=0) :
+    ∃ a u : ℂ → ℂ, AnalyticAt ℂ a 0 ∧ a 0=0 ∧ MeromorphicAt (fun z => 1/a z) 0 ∧
+      (∀ᶠ z in 𝓝 (0:ℂ), a z≠0 →
+        ∀ n, HasDerivAt (fun t => ev (1/a t) (-u t/(a t)^2) (jet (W c d k l) (G d k l) b n))
+          (ev (1/a z) (-u z/(a z)^2) (jet (W c d k l) (G d k l) b (n+1))) z ∧
+        ev (1/a z) (-u z/(a z)^2) (stationary (W c d k l) (G d k l) q b e)=0) := by
+  apply FHTMS47.pole_differential c d k l w0 hw hl q b e
+  apply FHTMS38.pair_zero_of_branches _ s hs
+  intro x hx
+  obtain ⟨v,hv,_,hp,hm⟩ := h x hx
+  exact ⟨v,hv,hp,hm⟩
+
+end FHTMS51
+#print axioms FHTMS51.branch_stationary_pole
+
+namespace FHTMS52
+
+-- Only the three relevant Laurent columns are needed for mass selection.
+theorem three_column_selection (r D : ℝ) (hr : 0 < r) (hD : D ≠ 0)
+    (q : ℕ → ℂ) (b : ℕ → ℕ → ℂ)
+    (hA : q 0 = ((r*(r+1) : ℝ) : ℂ)) (hg : q 1=0)
+    (hv : q 3=Complex.I*((-D*r*(r-1)/4 : ℝ) : ℂ))
+    (h0 : b 0 0=1) (h1 : b 0 1=0) (h3 : b 0 3=0)
+    (ht : ∃ N : ℕ, 1 ≤ N ∧ b N 0=0 ∧ b N 3=0)
+    (h : ∀ j s : ℕ, s=0 ∨ s=1 ∨ s=3 →
+      4*((s : ℂ)-2*((j : ℂ)+1))*b (j+1) s = FHTMS24.rhs (2*(j : ℂ)) q (b j) s) : r=1 := by
+  have gap : ∀ j, b j 1=0 := by
+    intro j
+    induction j with
+    | zero => exact h1
+    | succ j ih =>
+      have hh := h j 1 (Or.inr (Or.inl rfl))
+      rw [FHTMS24.rhs_one _ _ _ hg,ih,mul_zero] at hh
+      have hn : 4*((1 : ℂ)-2*((j : ℂ)+1)) ≠ 0 := by
+        intro hz
+        have hh' := congrArg Complex.re hz
+        simp [Complex.mul_re, Complex.sub_re, Complex.add_re] at hh'
+        have hj : 0 ≤ (j : ℝ) := by positivity
+        linarith
+      exact (mul_eq_zero.mp hh).resolve_left hn
+  have even (j : ℕ) : 2*((j : ℂ)+1)*b (j+1) 0 =
+      (2*(j : ℂ)+1)*(q 0-(j : ℂ)*((j : ℂ)+1))*b j 0 := by
+    have hh := h j 0 (Or.inl rfl)
+    rw [FHTMS24.rhs_zero] at hh
+    push_cast at hh
+    linear_combination -hh/4
+  have odd (j : ℕ) : 4*(2*(j : ℂ)-1)*b (j+1) 3 =
+      (2*(j : ℂ)-2)*(4*q 0-(2*(j : ℂ)-3)*(2*(j : ℂ)-1))*b j 3+
+      (8*(j : ℂ)-2)*q 3*b j 0 := by
+    have hh := h j 3 (Or.inr (Or.inr rfl))
+    rw [FHTMS24.rhs_three _ _ _ hg (gap j)] at hh
+    push_cast at hh
+    linear_combination -hh
+  obtain ⟨N,hN,hc,hd⟩ := ht
+  refine FHTMS10.complex_dust_selection r D hr hD (fun j => b j 0) (fun j => b j 3)
+    N hN h0 ?_ hc hd ?_ ?_
+  · rw [← hv]
+    have hh := odd 0
+    rw [h3] at hh
+    simp only [Nat.cast_zero,zero_add] at hh
+    linear_combination -hh/4
+  · intro j
+    rw [← hA]
+    exact even j
+  · intro j _
+    rw [← hA,← hv]
+    exact odd j
+
+end FHTMS52
+#print axioms FHTMS52.three_column_selection
