@@ -2176,12 +2176,9 @@ theorem physical_velocity_derivative {b w : ℂ → ℂ} {z : ℂ} (C D K L : �
       (D/2-K*(1/b z)-2*L*(1/b z)^3) z := by
   have hb2 : HasDerivAt (fun t => (b t)^2) (2*b z*w z) z :=
     (hb.pow 2).congr_deriv (by ring)
-  refine (hw.neg.div hb2 (pow_ne_zero 2 hn)).congr_deriv ?_
-  calc
-    _ = 2*(w z)^2/(b z)^3-(2*C*(b z)^3+3*D/2*(b z)^2-K*b z)/(b z)^2 := by
-      field_simp [hn]
-      ring
-    _ = _ := physical_acceleration (b z) (w z) C D K L hn he
+  apply (hw.neg.div hb2 (pow_ne_zero 2 hn)).congr_deriv
+  rw [← physical_acceleration (b z) (w z) C D K L hn he]
+  field_simp [hn]; ring
 
 -- A reciprocal chart produces an actual physical solution wherever regular.
 theorem chart_physical {b w : ℂ → ℂ} (C D K L : ℂ)
