@@ -2088,3 +2088,132 @@ end FHTMS30
 #print axioms FHTMS30.miura_linear
 #print axioms FHTMS30.selection_from_odd
 #print axioms FHTMS30.selection_from_rows
+
+namespace FHTMS31
+open Filter Topology FHTMS16
+set_option maxHeartbeats 2000000
+
+theorem regular_chart (C D K L x0 v0 : ℂ) (hv0 : v0≠0) (hC : v0^2=C*x0^4+D*x0^3-K*x0^2-L) :
+    ∃ A V : ℂ → ℂ, AnalyticAt ℂ A 0 ∧ AnalyticAt ℂ V 0 ∧ A 0=x0 ∧ V 0=v0 ∧
+      (∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt A (V z) z ∧
+        HasDerivAt V (2*C*(A z)^3+3*D/2*(A z)^2-K*A z) z ∧ (V z)^2=C*(A z)^4+D*(A z)^3-K*(A z)^2-L) := by
+  let g := fun w : ℂ => C*w^4+D*w^3-K*w^2-L
+  have hg : AnalyticAt ℂ g x0 := (((analyticAt_const.mul (analyticAt_id.pow 4)).add (analyticAt_const.mul (analyticAt_id.pow 3))).sub (analyticAt_const.mul (analyticAt_id.pow 2))).sub analyticAt_const
+  have hval : v0^2=g x0 := hC
+  obtain ⟨R,hR,hR0,hRs⟩ := complex_local_square_root g x0 v0 hg hv0 hval
+  have hRn : R x0≠0 := by rw [hR0]; exact hv0
+  have hRi : AnalyticAt ℂ (fun w => (R w)⁻¹) x0 := hR.inv hRn
+  obtain ⟨F,hFa,hF0,hF'⟩ := complex_local_primitive (fun w => (R w)⁻¹) x0 hRi
+  have hF00 := Filter.Eventually.self_of_nhds hF'
+  have hd : deriv F x0≠0 := by rw [hF00.deriv]; exact inv_ne_zero hRn
+  obtain ⟨A,hA,hA0,_,hAr⟩ := complex_local_inverse F x0 hFa hd
+  rw [hF0] at hA hA0 hAr
+  let V := fun z => R (A z)
+  have hRa : AnalyticAt ℂ R (A 0) := by rwa [hA0]
+  have hVa : AnalyticAt ℂ V 0 := hRa.comp hA
+  have hA' := (Complex.analyticAt_iff_eventually_differentiableAt).1 hA
+  have hAt : Tendsto A (𝓝 (0:ℂ)) (𝓝 x0) := by simpa [hA0] using hA.continuousAt.tendsto
+  have hFn : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt F (V z)⁻¹ (A z) := hAt.eventually hF'
+  have hV0 : V 0=v0 := by simp [V,hA0,hR0]
+  have hVn : ∀ᶠ z in 𝓝 (0:ℂ), V z≠0 := hVa.continuousAt.eventually_ne (by rw [hV0]; exact hv0)
+  have hAe : (fun z => F (A z)) =ᶠ[𝓝 (0:ℂ)] id := hAr
+  have hAder : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt A (V z) z := by
+    filter_upwards [hA',hFn,hVn,complex_eventually_local_eq (fun z => F (A z)) id 0 hAe] with z hz hf hn he
+    have ha := hz.hasDerivAt
+    have hcomp := hf.comp z ha
+    have hi := hcomp.congr_of_eventuallyEq he.symm
+    have heq := hi.unique (hasDerivAt_id z)
+    apply ha.congr_deriv
+    calc
+      deriv A z=V z*((V z)⁻¹*deriv A z) := by rw [← mul_assoc,mul_inv_cancel₀ hn,one_mul]
+      _=V z := by rw [heq,mul_one]
+  have hRder : ∀ᶠ w in 𝓝 (0:ℂ), HasDerivAt R ((4*C*w^3+3*D*w^2-2*K*w)/(2*R w)) w := by
+    apply complex_square_root_jet R g (fun w => 4*C*w^3+3*D*w^2-2*K*w) x0 hR hRn hRs
+    filter_upwards [] with w
+    have h := (((((hasDerivAt_id w).pow 4).const_mul C).add (((hasDerivAt_id w).pow 3).const_mul D)).sub (((hasDerivAt_id w).pow 2).const_mul K)).sub_const L
+    exact h.congr_deriv (by norm_num; ring)
+  have hRe : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt R ((4*C*(A z)^3+3*D*(A z)^2-2*K*A z)/(2*V z)) (A z) := hAt.eventually hRder
+  have hFried : ∀ᶠ z in 𝓝 (0:ℂ), (V z)^2=C*(A z)^4+D*(A z)^3-K*(A z)^2-L := hAt.eventually hRs
+  refine ⟨A,V,hA,hVa,hA0,hV0,?_⟩
+  filter_upwards [hAder,hRe,hVn,hFried] with z ha hv hn hf
+  refine ⟨ha,?_,hf⟩
+  apply (hv.comp z ha).congr_deriv
+  field_simp [hn]
+  ring
+
+end FHTMS31
+#print axioms FHTMS31.regular_chart
+
+namespace FHTMS32
+open Filter Topology
+
+-- Recover the physical background on every regular point of the reciprocal chart.
+theorem physical_energy (b w C D K L : ℂ) (hb : b ≠ 0)
+    (h : w^2=C*b^4+D*b^3-K*b^2-L) :
+    (-w/b^2)^2=C+D*(1/b)-K*(1/b)^2-L*(1/b)^4 := by
+  field_simp [hb]
+  linear_combination h
+
+theorem physical_acceleration (b w C D K L : ℂ) (hb : b ≠ 0)
+    (h : w^2=C*b^4+D*b^3-K*b^2-L) :
+    2*w^2/b^3-(2*C*b^3+3*D/2*b^2-K*b)/b^2 =
+      D/2-K*(1/b)-2*L*(1/b)^3 := by
+  field_simp [hb]
+  linear_combination 4*h
+
+theorem physical_velocity {b w : ℂ → ℂ} {z : ℂ}
+    (hb : HasDerivAt b (w z) z) (hn : b z ≠ 0) :
+    HasDerivAt (fun t => 1/b t) (-w z/(b z)^2) z := by
+  apply ((hasDerivAt_const z (1 : ℂ)).div hb hn).congr_deriv
+  ring
+
+theorem physical_velocity_derivative {b w : ℂ → ℂ} {z : ℂ} (C D K L : ℂ)
+    (hb : HasDerivAt b (w z) z) (hn : b z ≠ 0)
+    (hw : HasDerivAt w (2*C*(b z)^3+3*D/2*(b z)^2-K*b z) z)
+    (he : (w z)^2=C*(b z)^4+D*(b z)^3-K*(b z)^2-L) :
+    HasDerivAt (fun t => -w t/(b t)^2)
+      (D/2-K*(1/b z)-2*L*(1/b z)^3) z := by
+  apply (hw.neg.div (hb.pow 2) (pow_ne_zero 2 hn)).congr_deriv
+  calc
+    _ = 2*(w z)^2/(b z)^3-(2*C*(b z)^3+3*D/2*(b z)^2-K*b z)/(b z)^2 := by
+      field_simp [hn]
+      ring
+    _ = _ := physical_acceleration (b z) (w z) C D K L hn he
+
+-- A reciprocal chart produces an actual physical solution wherever regular.
+theorem chart_physical {b w : ℂ → ℂ} (C D K L : ℂ)
+    (h : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt b (w z) z ∧
+      HasDerivAt w (2*C*(b z)^3+3*D/2*(b z)^2-K*b z) z ∧
+      (w z)^2=C*(b z)^4+D*(b z)^3-K*(b z)^2-L) :
+    ∀ᶠ z in 𝓝 (0:ℂ), b z ≠ 0 →
+      HasDerivAt (fun t => 1/b t) (-w z/(b z)^2) z ∧
+      HasDerivAt (fun t => -w t/(b t)^2) (D/2-K*(1/b z)-2*L*(1/b z)^3) z ∧
+      (-w z/(b z)^2)^2=C+D*(1/b z)-K*(1/b z)^2-L*(1/b z)^4 := by
+  filter_upwards [h] with z hz hn
+  exact ⟨physical_velocity hz.1 hn, physical_velocity_derivative C D K L hz.1 hn hz.2.1 hz.2.2,
+    physical_energy (b z) (w z) C D K L hn hz.2.2⟩
+
+end FHTMS32
+#print axioms FHTMS32.physical_energy
+#print axioms FHTMS32.physical_acceleration
+#print axioms FHTMS32.physical_velocity
+#print axioms FHTMS32.physical_velocity_derivative
+#print axioms FHTMS32.chart_physical
+
+namespace FHTMS33
+open Filter Topology
+
+-- Meromorphic potential of the actual reciprocal chart, including its derivative.
+theorem chart_potential (b : ℂ → ℂ) (z m : ℂ) (hb : AnalyticAt ℂ b z) :
+    MeromorphicAt (fun t => -m^2*(1/b t)^2+Complex.I*m*deriv (fun s => 1/b s) t) z := by
+  have ha := FHTMS14.reciprocal_meromorphic b z hb
+  have hc (c : ℂ) : MeromorphicAt (fun _ : ℂ => c) z := analyticAt_const.meromorphicAt
+  have he : (fun t => -m^2*(1/b t)^2+Complex.I*m*deriv (fun s => 1/b s) t) =
+      (fun t => (-m^2)*((1/b t)*(1/b t))+(Complex.I*m)*deriv (fun s => 1/b s) t) := by
+    funext t
+    ring
+  rw [he]
+  exact ((hc (-m^2)).mul (ha.mul ha)).add ((hc (Complex.I*m)).mul ha.deriv)
+
+end FHTMS33
+#print axioms FHTMS33.chart_potential
