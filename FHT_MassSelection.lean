@@ -3009,16 +3009,10 @@ theorem polynomial_row_selection (r D : ℝ) (hr : 0<r) (hD : D≠0)
         FHTMS24.rhs (2*(j:ℂ)) q.coeff (b j).coeff s) : r=1 := by
   apply FHTMS52.three_column_selection r D hr hD q.coeff (fun j => (b j).coeff) hA hg hv
   · simp [h0]
-  · change (b 0).coeff 1 = 0
-    rw [h0]
-    have hc : Polynomial.C (1 : ℂ) = 1 := Polynomial.C_1
-    rw [hc]
-    first | exact Polynomial.coeff_one_ne_zero (by decide) | (simp [Polynomial.coeff_one]; done) | (rw [Polynomial.coeff_one]; norm_num)
-  · change (b 0).coeff 3 = 0
-    rw [h0]
-    have hc : Polynomial.C (1 : ℂ) = 1 := Polynomial.C_1
-    rw [hc]
-    first | exact Polynomial.coeff_one_ne_zero (by decide) | (simp [Polynomial.coeff_one]; done) | (rw [Polynomial.coeff_one]; norm_num)
+  · rw [h0, Polynomial.C_1]
+    simp [Polynomial.coeff_one]
+  · rw [h0, Polynomial.C_1]
+    simp [Polynomial.coeff_one]
   · obtain ⟨N,hN,hz⟩ := ht
     exact ⟨N,hN,by simp [hz],by simp [hz]⟩
   · intro j s hs
@@ -3164,9 +3158,9 @@ namespace FHTMS64
 -- The physical selection follows directly from the three extracted rows.
 theorem physical_three_columns (m l D : ℝ) (hm : 0<m) (hl : 0<l) (hD : D≠0)
     (q : ℕ → ℂ) (b : ℕ → ℕ → ℂ)
-    (hA : q 0 = (((m/Real.sqrt l)*(m/Real.sqrt l+1):ℝ):ℂ)
+    (hA : q 0 = (((m / Real.sqrt l) * (m / Real.sqrt l + 1) : ℝ) : ℂ))
     (hg : q 1=0)
-    (hv : q 3=Complex.I*((-D*(m/Real.sqrt l)*(m/Real.sqrt l-1)/4:ℝ):ℂ))
+    (hv : q 3 = Complex.I * ((-D * (m / Real.sqrt l) * (m / Real.sqrt l - 1) / 4 : ℝ) : ℂ))
     (h0 : b 0 0=1) (h1 : b 0 1=0) (h3 : b 0 3=0)
     (ht : ∃ N : ℕ, 1≤N ∧ b N 0=0 ∧ b N 3=0)
     (h : ∀ j s : ℕ, s=0 ∨ s=1 ∨ s=3 →
@@ -3238,3 +3232,63 @@ theorem stationary_all_orders (w g : Polynomial ℂ) (q b : Pair) (e : ℂ)
   rw [FHTMS65.unconditional_single_branch w _ s hs h hn,FHTMS63.zero_jet,ev_zero]
 end FHTMS67
 #print axioms FHTMS67.stationary_all_orders
+
+namespace FHTMS68
+open Polynomial (C X)
+open FHTMS37
+
+theorem W_degree_bound (c d k l : ℂ) : (W c d k l).natDegree ≤ 4 := by
+  apply Polynomial.natDegree_le_iff_coeff_eq_zero.2
+  intro n hn
+  have h0 : n ≠ 0 := by omega
+  have h1 : n ≠ 1 := by omega
+  have h2 : n ≠ 2 := by omega
+  have h4 : n ≠ 4 := by omega
+  simp [W, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, Polynomial.coeff_X, Polynomial.coeff_C, h0, h1, h2, h4, Ne.symm h0, Ne.symm h1, Ne.symm h2, Ne.symm h4]
+
+theorem square_degree_bound (c d k l : ℂ) (P : Polynomial ℂ)
+    (h : W c d k l = P^2) : P.natDegree ≤ 2 := by
+  have hd := W_degree_bound c d k l
+  rw [h, Polynomial.natDegree_pow] at hd
+  omega
+end FHTMS68
+#print axioms FHTMS68.W_degree_bound
+#print axioms FHTMS68.square_degree_bound
+
+namespace FHTMS69
+open Polynomial (C X)
+
+theorem quadratic_representation (P : Polynomial ℂ) (h : P.natDegree ≤ 2) :
+    P = C (P.coeff 0) + C (P.coeff 1)*X + C (P.coeff 2)*X^2 := by
+  ext n
+  rcases n with _ | n
+  · simp
+  rcases n with _ | n
+  · simp
+  rcases n with _ | n
+  · simp [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow]
+  have hz : P.coeff (n+3) = 0 := Polynomial.natDegree_le_iff_coeff_eq_zero.1 h _ (by omega)
+  simpa [Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, Polynomial.coeff_X, Polynomial.coeff_C] using hz
+end FHTMS69
+#print axioms FHTMS69.quadratic_representation
+
+namespace FHTMS70
+open FHTMS37 FHTMS39
+
+theorem stationary_pair_zero (w g : Polynomial ℂ) (q b : Pair) (e : ℂ)
+    (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=w.eval x ∧ ev x v (stationary w g q b e)=0)
+    (hn : ∀ P : Polynomial ℂ, w≠P^2) : stationary w g q b e=0 :=
+  FHTMS65.unconditional_single_branch w _ s hs h hn
+end FHTMS70
+#print axioms FHTMS70.stationary_pair_zero
+
+namespace FHTMS71
+open FHTMS55
+
+theorem shifted_product (p q : ℂ) (A B : Polynomial ℂ) :
+    E (p+q) (A*B) = E p A*B+A*E q B := by
+  simp only [E, Polynomial.derivative_mul, Polynomial.C_add]
+  ring
+end FHTMS71
+#print axioms FHTMS71.shifted_product
