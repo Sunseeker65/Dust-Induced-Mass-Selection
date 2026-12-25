@@ -3011,10 +3011,12 @@ theorem polynomial_row_selection (r D : ℝ) (hr : 0<r) (hD : D≠0)
   · simp [h0]
   · change (b 0).coeff 1 = 0
     rw [h0]
-    norm_num
+    change (Polynomial.monomial 0 (1 : ℂ)).coeff 1 = 0
+    simp only [Polynomial.coeff_monomial] <;> first | rfl | (split <;> simp_all)
   · change (b 0).coeff 3 = 0
     rw [h0]
-    norm_num
+    change (Polynomial.monomial 0 (1 : ℂ)).coeff 3 = 0
+    simp only [Polynomial.coeff_monomial] <;> first | rfl | (split <;> simp_all)
   · obtain ⟨N,hN,hz⟩ := ht
     exact ⟨N,hN,by simp [hz],by simp [hz]⟩
   · intro j s hs
@@ -3089,3 +3091,88 @@ theorem physical_odd_rigidity (m l D : ℝ) (hm : 0 < m) (hl : 0 < l)
   simpa only [one_mul] using (div_eq_iff (ne_of_gt hs)).mp he
 end FHTMS60
 #print axioms FHTMS60.physical_odd_rigidity
+
+namespace FHTMS61
+-- A Bezout reduction turns a rational square into a polynomial square.
+theorem bezout_square (W A B U V : Polynomial ℂ)
+    (hn : A^2=W*B^2) (hb : U*A+V*B=1) :
+    W=(U*W*B+V*A)^2 := by
+  calc
+    W = W*(U*A+V*B)^2 := by rw [hb]; ring
+    _ = (U*W*B+V*A)^2 := by
+      linear_combination (U^2*W-V^2)*hn
+
+theorem reduced_norm_impossible (W A B U V : Polynomial ℂ)
+    (hn : A^2=W*B^2) (hb : U*A+V*B=1)
+    (hs : ∀ P : Polynomial ℂ, W≠P^2) : False :=
+  hs _ (bezout_square W A B U V hn hb)
+
+-- Cancellation of a common factor preserves the norm identity.
+theorem cancel_norm (W A B H : Polynomial ℂ) (hh : H≠0)
+    (hn : (H*A)^2=W*(H*B)^2) : A^2=W*B^2 := by
+  have hz : H^2*(A^2-W*B^2)=0 := by linear_combination hn
+  exact sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left (pow_ne_zero 2 hh))
+
+theorem factored_norm_impossible (W A B H U V : Polynomial ℂ) (hh : H≠0)
+    (hn : (H*A)^2=W*(H*B)^2) (hb : U*A+V*B=1)
+    (hs : ∀ P : Polynomial ℂ, W≠P^2) : False :=
+  reduced_norm_impossible W A B U V (cancel_norm W A B H hh hn) hb hs
+end FHTMS61
+#print axioms FHTMS61.bezout_square
+#print axioms FHTMS61.reduced_norm_impossible
+#print axioms FHTMS61.cancel_norm
+#print axioms FHTMS61.factored_norm_impossible
+
+namespace FHTMS62
+open FHTMS37
+-- A single branch suffices once reduced factors and nonsquareness are established.
+theorem single_branch_transfer (w : Polynomial ℂ) (p : Pair) (s : Set ℂ)
+    (hs : s.Infinite) (h : ∀ x ∈ s, ∃ v : ℂ, v^2=w.eval x ∧ ev x v p=0)
+    (hn : ∀ P : Polynomial ℂ, w≠P^2)
+    (hf : p≠0 → ∃ H A B U V : Polynomial ℂ, H≠0 ∧
+      p.1=H*A ∧ p.2=H*B ∧ U*A+V*B=1) : p=0 := by
+  by_contra hp
+  obtain ⟨H,A,B,U,V,hH,hA,hB,hbez⟩ := hf hp
+  have hz := sub_eq_zero.mp (FHTMS42.norm_zero w p s hs h)
+  rw [hA,hB] at hz
+  exact FHTMS61.factored_norm_impossible w A B H U V hH hz hbez hn
+end FHTMS62
+#print axioms FHTMS62.single_branch_transfer
+
+namespace FHTMS63
+open FHTMS37 FHTMS39
+-- Transfer all differential orders of a zero pair to every physical chart.
+theorem zero_jet (w g : Polynomial ℂ) (n : ℕ) : jet w g 0 n=0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    change diff w g (jet w g 0 n)=0
+    rw [ih]
+    simp [diff]
+
+theorem transferred_zero_jet (w g : Polynomial ℂ) (p : Pair) (s : Set ℂ)
+    (hs : s.Infinite) (h : ∀ x ∈ s, ∃ v : ℂ, v≠0 ∧ ev x v p=0 ∧ ev x (-v) p=0)
+    (x v : ℂ) (n : ℕ) : ev x v (jet w g p n)=0 := by
+  rw [FHTMS38.pair_zero_of_branches p s hs h,zero_jet,ev_zero]
+end FHTMS63
+#print axioms FHTMS63.zero_jet
+#print axioms FHTMS63.transferred_zero_jet
+
+namespace FHTMS64
+-- The physical selection follows directly from the three extracted rows.
+theorem physical_three_columns (m l D : ℝ) (hm : 0<m) (hl : 0<l) (hD : D≠0)
+    (q : ℕ → ℂ) (b : ℕ → ℕ → ℂ)
+    (hA : q 0 = (((m/Real.sqrt l)*(m/Real.sqrt l+1):ℝ):ℂ))
+    (hg : q 1=0)
+    (hv : q 3=Complex.I*((-D*(m/Real.sqrt l)*(m/Real.sqrt l-1)/4:ℝ):ℂ))
+    (h0 : b 0 0=1) (h1 : b 0 1=0) (h3 : b 0 3=0)
+    (ht : ∃ N : ℕ, 1≤N ∧ b N 0=0 ∧ b N 3=0)
+    (h : ∀ j s : ℕ, s=0 ∨ s=1 ∨ s=3 →
+      4*((s:ℂ)-2*((j:ℂ)+1))*b (j+1) s=FHTMS24.rhs (2*(j:ℂ)) q (b j) s) :
+    m=Real.sqrt l := by
+  have hs := Real.sqrt_pos.2 hl
+  have hr := FHTMS52.three_column_selection (m/Real.sqrt l) D (div_pos hm hs) hD
+    q b hA hg hv h0 h1 h3 ht h
+  simpa only [one_mul] using (div_eq_iff (ne_of_gt hs)).mp hr
+end FHTMS64
+#print axioms FHTMS64.physical_three_columns
