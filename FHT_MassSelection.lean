@@ -2907,3 +2907,114 @@ theorem three_column_selection (r D : ℝ) (hr : 0 < r) (hD : D ≠ 0)
 
 end FHTMS52
 #print axioms FHTMS52.three_column_selection
+
+namespace FHTMS53
+open FHTMS37
+
+-- Two distinct velocities on the same nonzero energy fiber are opposite.
+theorem opposite_velocity (v u : ℂ) (h : v^2=u^2) (hne : v≠u) : u = -v := by
+  have hp : (v-u)*(v+u)=0 := by linear_combination h
+  have hs := (mul_eq_zero.mp hp).resolve_left (sub_ne_zero.mpr hne)
+  linear_combination hs
+
+theorem fiber_transfer (w : Polynomial ℂ) (p : Pair) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v u : ℂ, v≠u ∧ v^2=w.eval x ∧ u^2=w.eval x ∧
+      ev x v p=0 ∧ ev x u p=0) : p=0 := by
+  apply FHTMS38.pair_zero_of_branches p s hs
+  intro x hx
+  obtain ⟨v,u,hne,hv,hu,hp,hq⟩ := h x hx
+  have ho := opposite_velocity v u (hv.trans hu.symm) hne
+  have hn : v≠0 := by
+    intro hz
+    apply hne
+    rw [ho,hz,neg_zero]
+  exact ⟨v,hn,hp,by rw [← ho]; exact hq⟩
+
+end FHTMS53
+#print axioms FHTMS53.opposite_velocity
+#print axioms FHTMS53.fiber_transfer
+
+namespace FHTMS54
+open FHTMS37
+
+-- An odd-degree residual factor obstructs a polynomial norm identity.
+theorem odd_degree_norm (w A B : Polynomial ℂ) (hw : w≠0)
+    (hodd : w.natDegree % 2=1) (h : A^2=w*B^2) : A=0 ∧ B=0 := by
+  by_cases hb : B=0
+  · subst B
+    simp at h
+    exact ⟨h,rfl⟩
+  have ha : A≠0 := by
+    intro hz
+    subst A
+    exact (mul_ne_zero hw (pow_ne_zero 2 hb)) (by simpa using h.symm)
+  have hd := congrArg Polynomial.natDegree h
+  rw [Polynomial.natDegree_pow, Polynomial.natDegree_mul hw (pow_ne_zero 2 hb),
+    Polynomial.natDegree_pow] at hd
+  omega
+
+theorem residual_norm (w f g A B : Polynomial ℂ) (hf : f≠0) (hg : g≠0)
+    (ho : g.natDegree % 2=1) (hw : w=f^2*g) (h : A^2=w*B^2) : A=0 ∧ B=0 := by
+  have hh : A^2=g*(f*B)^2 := by rw [h,hw]; ring
+  obtain ⟨ha,hb⟩ := odd_degree_norm g A (f*B) hg ho hh
+  exact ⟨ha,(mul_eq_zero.mp hb).resolve_left hf⟩
+
+end FHTMS54
+#print axioms FHTMS54.odd_degree_norm
+#print axioms FHTMS54.residual_norm
+
+namespace FHTMS55
+open Polynomial (C X)
+
+-- The shifted Euler operator acts diagonally on normalized Laurent rows.
+noncomputable def E (p : ℂ) (b : Polynomial ℂ) : Polynomial ℂ := X*b.derivative-C p*b
+
+theorem E_coeff (p : ℂ) (b : Polynomial ℂ) (s : ℕ) :
+    (E p b).coeff s=((s:ℂ)-p)*b.coeff s := by
+  cases s with
+  | zero => simp [E]
+  | succ s =>
+    simp [E,Polynomial.coeff_X_mul,Polynomial.coeff_derivative,Polynomial.coeff_C_mul]
+    ring
+
+theorem E_three (p : ℂ) (b : Polynomial ℂ) (s : ℕ) :
+    (E (p+2) (E (p+1) (E p b))).coeff s =
+      ((s:ℂ)-p-2)*((s:ℂ)-p-1)*((s:ℂ)-p)*b.coeff s := by
+  rw [E_coeff,E_coeff,E_coeff]
+  ring
+
+theorem row_from_polynomial (j s : ℕ) (q b c : Polynomial ℂ)
+    (h : 4*((E (2*((j:ℂ)+1)) c).coeff s) =
+      FHTMS24.rhs (2*(j:ℂ)) q.coeff b.coeff s) :
+    4*((s:ℂ)-2*((j:ℂ)+1))*c.coeff s =
+      FHTMS24.rhs (2*(j:ℂ)) q.coeff b.coeff s := by
+  rw [E_coeff] at h
+  linear_combination h
+
+end FHTMS55
+#print axioms FHTMS55.E_coeff
+#print axioms FHTMS55.E_three
+#print axioms FHTMS55.row_from_polynomial
+
+namespace FHTMS56
+open FHTMS55
+
+theorem polynomial_row_selection (r D : ℝ) (hr : 0<r) (hD : D≠0)
+    (q : Polynomial ℂ) (b : ℕ → Polynomial ℂ)
+    (hA : q.coeff 0=((r*(r+1):ℝ):ℂ)) (hg : q.coeff 1=0)
+    (hv : q.coeff 3=Complex.I*((-D*r*(r-1)/4:ℝ):ℂ))
+    (h0 : b 0=Polynomial.C 1) (ht : ∃ N : ℕ, 1≤N ∧ b N=0)
+    (h : ∀ j s : ℕ, s=0 ∨ s=1 ∨ s=3 →
+      4*(E (2*((j:ℂ)+1)) (b (j+1))).coeff s =
+        FHTMS24.rhs (2*(j:ℂ)) q.coeff (b j).coeff s) : r=1 := by
+  apply FHTMS52.three_column_selection r D hr hD q.coeff (fun j => (b j).coeff) hA hg hv
+  · simp [h0]
+  · simp [h0]
+  · simp [h0]
+  · obtain ⟨N,hN,hz⟩ := ht
+    exact ⟨N,hN,by simp [hz],by simp [hz]⟩
+  · intro j s hs
+    exact row_from_polynomial j s q (b j) (b (j+1)) (h j s hs)
+
+end FHTMS56
+#print axioms FHTMS56.polynomial_row_selection
