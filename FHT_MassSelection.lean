@@ -2673,13 +2673,13 @@ theorem reconstruct (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ)
         rw [hj, ← (jet_derivative w g (p i) 0 (ha t) (hv t) (he t)).deriv]
         congr 1
         funext s
-        exact (hb i hi' s).symm
+        exact hb i hi' s
       have hH (i : ℕ) (hi' : i ≤ n) (t : ℂ) :
           ev (a t) (v t) (jet w g (p i) 2)=(H t).coeff i := by
         rw [hh, ← (jet_derivative w g (p i) 1 (ha t) (hv t) (he t)).deriv]
         congr 1
         funext s
-        exact (hJ i hi' s).symm
+        exact hJ i hi' s
       intro t
       rw [hrec]
       exact next_eval w g q S (B t) (J t) (H t) p n (a t) (v t) (he t)
