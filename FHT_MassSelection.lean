@@ -2235,7 +2235,7 @@ theorem energy_derivative (C D K L x : ℂ) :
   unfold energy force
   have h := (((hasDerivAt_const x C).add ((hasDerivAt_id x).const_mul D)).sub
     (((hasDerivAt_id x).pow 2).const_mul K)).sub (((hasDerivAt_id x).pow 4).const_mul L)
-  exact h.congr_deriv (by norm_num <;> ring)
+  exact h.congr_deriv (by norm_num; ring)
 
 theorem pair_product (F v A B P Q : ℂ) (h : v^2=F) :
     (A+v*B)*(P+v*Q) = (A*P+F*B*Q)+v*(A*Q+B*P) := by
@@ -2259,7 +2259,9 @@ theorem pair_derivative {a v A B : ℂ → ℂ} {t : ℂ} (F G da db : ℂ)
       (G*B (a t)+F*db+v t*da) t := by
   apply ((hA.comp t ha).add (hv.mul (hB.comp t ha))).congr_deriv
   calc
-    _ = G*B (a t)+(v t)^2*db+v t*da := by ring
+    _ = G*B (a t)+(v t)^2*db+v t*da := by
+      simp only [Function.comp_apply]
+      ring
     _ = _ := by rw [he]
 
 end FHTMS34
