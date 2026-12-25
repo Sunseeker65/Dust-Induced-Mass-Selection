@@ -3244,7 +3244,7 @@ theorem W_degree_bound (c d k l : ℂ) : (W c d k l).natDegree ≤ 4 := by
   have h1 : n ≠ 1 := by omega
   have h2 : n ≠ 2 := by omega
   have h4 : n ≠ 4 := by omega
-  simp [W, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, Polynomial.coeff_X, Polynomial.coeff_C, h0, h1, h2, h4]
+  simp [W, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, Polynomial.coeff_X, Polynomial.coeff_C, Ne.symm h0, h1, Ne.symm h2, Ne.symm h4]
 
 theorem square_degree_bound (c d k l : ℂ) (P : Polynomial ℂ)
     (h : W c d k l = P^2) : P.natDegree ≤ 2 := by
