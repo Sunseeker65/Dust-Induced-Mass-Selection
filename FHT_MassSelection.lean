@@ -2767,7 +2767,7 @@ theorem next_congr (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ)
     apply Finset.sum_congr rfl
     intro i hi
     have hh := Finset.mem_range.mp hi
-    rw [h i (by omega), h (n-i) (by omega)]
+    simp only [h i (by omega), h (n-i) (by omega)]
   have hs : (∑ i ∈ Finset.range n, mul w (p (i+1)) (p (n-i))) =
       ∑ i ∈ Finset.range n, mul w (r (i+1)) (r (n-i)) := by
     apply Finset.sum_congr rfl
@@ -2775,14 +2775,16 @@ theorem next_congr (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ)
     have hh := Finset.mem_range.mp hi
     rw [h (i+1) (by omega), h (n-i) (by omega)]
   unfold next
-  rw [hs, ← show (fun i => id (p i)) = p from rfl,
-    hc id (fun b => jet w g b 2), hc (fun b => jet w g b 1) (fun b => jet w g b 1)]
-  rw [show conv w p p n = conv w r r n from hc id id]
+  have h2 : conv w p (fun i => jet w g (p i) 2) n =
+      conv w r (fun i => jet w g (r i) 2) n := hc id (fun b => jet w g b 2)
+  have h1 := hc (fun b => jet w g b 1) (fun b => jet w g b 1)
+  have h0 : conv w p p n = conv w r r n := hc id id
+  rw [hs, h2, h1, h0]
 
 noncomputable def coefficients (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ) (n : ℕ) : Pair :=
   match n with
   | 0 => (Polynomial.C 1,0)
-  | k+1 => next w g q S (fun i => if h : i < k+1 then coefficients w g q S i else 0) k
+  | k+1 => next w g q S (fun i => if _h : i < k+1 then coefficients w g q S i else 0) k
 termination_by n
 
 theorem coefficients_zero (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ) :
@@ -2794,7 +2796,7 @@ theorem coefficients_succ (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ)
   rw [coefficients]
   apply next_congr
   intro i hi
-  simp only [dif_pos (show i < n+1 by omega)]
+  simp [show i < n+1 by omega]
 
 end FHTMS49
 #print axioms FHTMS49.next_congr
