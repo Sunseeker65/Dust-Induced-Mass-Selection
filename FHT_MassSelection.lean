@@ -2627,14 +2627,18 @@ end FHTMS43
 
 namespace FHTMS44
 
- theorem scaled_selection (m l δ : ℝ) (hm : 0<m) (hl : 0<l) (hd : δ≠0)
-    (q : ℕ → ℂ) (hA : q 0 = (((m/Real.sqrt l)*(m/Real.sqrt l+1) : ℝ):ℂ))
-    (hg : q 1=0)
-    (hv : q 3=Complex.I*((δ*(m/Real.sqrt l)*(m/Real.sqrt l-1)/4 : ℝ):ℂ))
-    (S : FHTMS24.LaurentRows q) : m=Real.sqrt l := by
-  have hs := Real.sqrt_pos.2 hl
-  have hr := FHTMS30.selection_from_rows (m/Real.sqrt l) δ (div_pos hm hs) hd q hA hg hv S
-  exact ((div_eq_iff (ne_of_gt hs)).mp hr).trans (one_mul _)
+theorem scaled_selection (m lam delta : ℝ) (hm : 0 < m) (hl : 0 < lam)
+    (hd : delta ≠ 0) (q : ℕ → ℂ)
+    (hA : q 0 = (((m / Real.sqrt lam) * (m / Real.sqrt lam + 1) : ℝ) : ℂ))
+    (hg : q 1 = 0)
+    (hv : q 3 = Complex.I * ((delta * (m / Real.sqrt lam) *
+      (m / Real.sqrt lam - 1) / 4 : ℝ) : ℂ))
+    (S : FHTMS24.LaurentRows q) : m = Real.sqrt lam := by
+  have hs : 0 < Real.sqrt lam := Real.sqrt_pos.2 hl
+  have hr := FHTMS30.selection_from_rows (m / Real.sqrt lam) delta (div_pos hm hs) hd q hA hg hv S
+  calc
+    m = 1 * Real.sqrt lam := (div_eq_iff (ne_of_gt hs)).mp hr
+    _ = Real.sqrt lam := one_mul _
 
 end FHTMS44
 #print axioms FHTMS44.scaled_selection
