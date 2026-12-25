@@ -3009,8 +3009,12 @@ theorem polynomial_row_selection (r D : ℝ) (hr : 0<r) (hD : D≠0)
         FHTMS24.rhs (2*(j:ℂ)) q.coeff (b j).coeff s) : r=1 := by
   apply FHTMS52.three_column_selection r D hr hD q.coeff (fun j => (b j).coeff) hA hg hv
   · simp [h0]
-  · simp [h0]
-  · simp [h0]
+  · change (b 0).coeff 1 = 0
+    rw [h0]
+    simp [Polynomial.coeff_C]
+  · change (b 0).coeff 3 = 0
+    rw [h0]
+    simp [Polynomial.coeff_C]
   · obtain ⟨N,hN,hz⟩ := ht
     exact ⟨N,hN,by simp [hz],by simp [hz]⟩
   · intro j s hs
