@@ -2127,12 +2127,13 @@ theorem regular_chart (C D K L x0 v0 : ℂ) (hv0 : v0≠0) (hC : v0^2=C*x0^4+D*x
     calc
       deriv A z=V z*((V z)⁻¹*deriv A z) := by rw [← mul_assoc,mul_inv_cancel₀ hn,one_mul]
       _=V z := by rw [heq,mul_one]
-  have hRder : ∀ᶠ w in 𝓝 (0:ℂ), HasDerivAt R ((4*C*w^3+3*D*w^2-2*K*w)/(2*R w)) w := by
-    apply complex_square_root_jet R g (fun w => 4*C*w^3+3*D*w^2-2*K*w) x0 hR hRn hRs
+  have hRder : ∀ᶠ w in 𝓝 x0, HasDerivAt R ((4*C*w^3+3*D*w^2-2*K*w)/(2*R w)) w := by
+    refine FHTMS16.complex_square_root_jet R g (fun w => 4*C*w^3+3*D*w^2-2*K*w) x0 hR hRn hRs ?_
     filter_upwards [] with w
     have h := (((((hasDerivAt_id w).pow 4).const_mul C).add (((hasDerivAt_id w).pow 3).const_mul D)).sub (((hasDerivAt_id w).pow 2).const_mul K)).sub_const L
     exact h.congr_deriv (by norm_num; ring)
-  have hRe : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt R ((4*C*(A z)^3+3*D*(A z)^2-2*K*A z)/(2*V z)) (A z) := hAt.eventually hRder
+  have hRe : ∀ᶠ z in 𝓝 (0:ℂ), HasDerivAt R ((4*C*(A z)^3+3*D*(A z)^2-2*K*A z)/(2*V z)) (A z) := by
+    simpa only [V] using hAt.eventually hRder
   have hFried : ∀ᶠ z in 𝓝 (0:ℂ), (V z)^2=C*(A z)^4+D*(A z)^3-K*(A z)^2-L := hAt.eventually hRs
   refine ⟨A,V,hA,hVa,hA0,hV0,?_⟩
   filter_upwards [hAder,hRe,hVn,hFried] with z ha hv hn hf
@@ -2173,7 +2174,9 @@ theorem physical_velocity_derivative {b w : ℂ → ℂ} {z : ℂ} (C D K L : �
     (he : (w z)^2=C*(b z)^4+D*(b z)^3-K*(b z)^2-L) :
     HasDerivAt (fun t => -w t/(b t)^2)
       (D/2-K*(1/b z)-2*L*(1/b z)^3) z := by
-  apply (hw.neg.div (hb.pow 2) (pow_ne_zero 2 hn)).congr_deriv
+  have hb2 : HasDerivAt (fun t => (b t)^2) (2*b z*w z) z :=
+    (hb.pow 2).congr_deriv (by ring)
+  refine (hw.neg.div hb2 (pow_ne_zero 2 hn)).congr_deriv ?_
   calc
     _ = 2*(w z)^2/(b z)^3-(2*C*(b z)^3+3*D/2*(b z)^2-K*b z)/(b z)^2 := by
       field_simp [hn]
