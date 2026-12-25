@@ -2360,10 +2360,16 @@ theorem ev_const (x v c : ℂ) : ev x v (C c,0)=c := by
 theorem ev_zero (x v : ℂ) : ev x v 0=0 := by
   simp [ev]
 
+set_option maxHeartbeats 2000000 in
 theorem ev_mul (x v : ℂ) (w : Polynomial ℂ) (p q : Pair) (h : v^2=w.eval x) :
     ev x v (mul w p q)=ev x v p*ev x v q := by
   simp only [ev,mul,Polynomial.eval_add,Polynomial.eval_mul]
-  exact (FHTMS34.pair_product _ _ _ _ _ _ h).symm
+  have hp := FHTMS34.pair_product (w.eval x) v (p.1.eval x) (p.2.eval x)
+    (q.1.eval x) (q.2.eval x) h
+  calc
+    _ = (p.1.eval x*q.1.eval x+w.eval x*p.2.eval x*q.2.eval x)+
+        v*(p.1.eval x*q.2.eval x+p.2.eval x*q.1.eval x) := by ring
+    _ = _ := hp.symm
 
 theorem ev_potential (x v m : ℂ) : ev x v (potential m) = -m^2*x^2+Complex.I*m*v := by
   simp only [ev,potential,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,Polynomial.eval_X]
