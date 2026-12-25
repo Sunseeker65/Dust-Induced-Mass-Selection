@@ -2182,6 +2182,7 @@ theorem physical_velocity_derivative {b w : ℂ → ℂ} {z : ℂ} (C D K L : �
   calc
     _ = 2*(w z)^2/(b z)^3-(2*C*(b z)^3+3*D/2*(b z)^2-K*b z)/(b z)^2 := by
       field_simp [hn]
+      ring
     _ = _ := physical_acceleration (b z) (w z) C D K L hn he
 
 -- A reciprocal chart produces an actual physical solution wherever regular.
@@ -2227,14 +2228,14 @@ namespace FHTMS34
 -- Reduction of differential polynomials on the background curve.
 def energy (C D K L x : ℂ) : ℂ := C+D*x-K*x^2-L*x^4
 
-def force (D K L x : ℂ) : ℂ := D/2-K*x-2*L*x^3
+noncomputable def force (D K L x : ℂ) : ℂ := D/2-K*x-2*L*x^3
 
 theorem energy_derivative (C D K L x : ℂ) :
     HasDerivAt (energy C D K L) (2*force D K L x) x := by
   unfold energy force
   have h := (((hasDerivAt_const x C).add ((hasDerivAt_id x).const_mul D)).sub
     (((hasDerivAt_id x).pow 2).const_mul K)).sub (((hasDerivAt_id x).pow 4).const_mul L)
-  exact h.congr_deriv (by ring)
+  exact h.congr_deriv (by norm_num <;> ring)
 
 theorem pair_product (F v A B P Q : ℂ) (h : v^2=F) :
     (A+v*B)*(P+v*Q) = (A*P+F*B*Q)+v*(A*Q+B*P) := by
@@ -2257,7 +2258,9 @@ theorem pair_derivative {a v A B : ℂ → ℂ} {t : ℂ} (F G da db : ℂ)
     HasDerivAt (fun s => A (a s)+v s*B (a s))
       (G*B (a t)+F*db+v t*da) t := by
   apply ((hA.comp t ha).add (hv.mul (hB.comp t ha))).congr_deriv
-  linear_combination db*he
+  calc
+    _ = G*B (a t)+(v t)^2*db+v t*da := by ring
+    _ = _ := by rw [he]
 
 end FHTMS34
 #print axioms FHTMS34.energy_derivative
