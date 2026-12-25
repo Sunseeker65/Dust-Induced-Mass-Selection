@@ -1977,11 +1977,18 @@ theorem meromorphic_sum (f : ℕ → ℂ → ℂ) (z : ℂ) (N : ℕ)
     (h : ∀ i < N, MeromorphicAt (f i) z) :
     MeromorphicAt (fun t => ∑ i ∈ Finset.range N, f i t) z := by
   induction N with
-  | zero => simpa using (analyticAt_const : AnalyticAt ℂ (fun _ : ℂ => (0 : ℂ)) z).meromorphicAt
+  | zero =>
+    simpa only [Finset.range_zero, Finset.sum_empty] using
+      (analyticAt_const : AnalyticAt ℂ (fun _ : ℂ => (0 : ℂ)) z).meromorphicAt
   | succ N ih =>
     have hprev := ih (fun i hi => h i (by omega))
     have hn := h N (Nat.lt_succ_self N)
-    simpa only [Finset.sum_range_succ] using hprev.add hn
+    have he : (fun t => ∑ i ∈ Finset.range (N+1), f i t) =
+        (fun t => (∑ i ∈ Finset.range N, f i t) + f N t) := by
+      funext t
+      exact Finset.sum_range_succ (fun i => f i t) N
+    rw [he]
+    exact hprev.add hn
 
 theorem meromorphic_product_coeff (B J : ℂ → Polynomial ℂ) (z : ℂ) (n : ℕ)
     (hb : ∀ i ≤ n, MeromorphicAt (fun t => (B t).coeff i) z)
@@ -2005,7 +2012,7 @@ theorem meromorphic_coefficients (q : ℂ → ℂ) (B J H : ℂ → Polynomial �
     ∀ n, MeromorphicAt (fun t => (B t).coeff n) z := by
   intro n
   induction n using Nat.strong_induction_on with
-  | h n ih =>
+  | ind n ih =>
     cases n with
     | zero => simpa only [hB] using (analyticAt_const : AnalyticAt ℂ (fun _ : ℂ => (1 : ℂ)) z).meromorphicAt
     | succ n =>
