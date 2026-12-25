@@ -2642,3 +2642,113 @@ theorem scaled_selection (m lam delta : ℝ) (hm : 0 < m) (hl : 0 < lam)
 
 end FHTMS44
 #print axioms FHTMS44.scaled_selection
+
+namespace FHTMS45
+open FHTMS37 FHTMS39 FHTMS41
+
+-- Inductive reconstruction on a complex trajectory with a fixed spectral integral.
+theorem reconstruct (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ)
+    (p : ℕ → Pair) (a v : ℂ → ℂ) (B J H : ℂ → Polynomial ℂ)
+    (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (g.eval (a t)) t)
+    (he : ∀ t, (v t)^2=w.eval (a t))
+    (hbase : p 0=(Polynomial.C 1,0))
+    (hrec : ∀ n, p (n+1)=next w g q S p n)
+    (h0 : ∀ t, (B t).coeff 0=1)
+    (hj : ∀ i t, (J t).coeff i=deriv (fun s => (B s).coeff i) t)
+    (hh : ∀ i t, (H t).coeff i=deriv (fun s => (J s).coeff i) t)
+    (hi : ∀ t, Polynomial.C 4*(B t*B t)+Polynomial.X*(Polynomial.C 2*(B t*H t)-J t*J t-
+      Polynomial.C (4*ev (a t) (v t) q)*(B t*B t))=S) :
+    ∀ n t, ev (a t) (v t) (p n)=(B t).coeff n := by
+  intro n
+  induction n using Nat.strong_induction_on with
+  | ind n ih =>
+    cases n with
+    | zero => intro t; rw [hbase,ev_const,h0]
+    | succ n =>
+      have hb (i : ℕ) (hi' : i ≤ n) : ∀ t, ev (a t) (v t) (p i)=(B t).coeff i :=
+        ih i (by omega)
+      have hJ (i : ℕ) (hi' : i ≤ n) (t : ℂ) :
+          ev (a t) (v t) (jet w g (p i) 1)=(J t).coeff i := by
+        rw [hj, ← (jet_derivative w g (p i) 0 (ha t) (hv t) (he t)).deriv]
+        congr 1
+        funext s
+        exact (hb i hi' s).symm
+      have hH (i : ℕ) (hi' : i ≤ n) (t : ℂ) :
+          ev (a t) (v t) (jet w g (p i) 2)=(H t).coeff i := by
+        rw [hh, ← (jet_derivative w g (p i) 1 (ha t) (hv t) (he t)).deriv]
+        congr 1
+        funext s
+        exact (hJ i hi' s).symm
+      intro t
+      rw [hrec]
+      exact next_eval w g q S (B t) (J t) (H t) p n (a t) (v t) (he t)
+        (fun i hi' => hb i hi' t) (fun i hi' => hJ i hi' t) (fun i hi' => hH i hi' t) (h0 t) (hi t)
+
+end FHTMS45
+#print axioms FHTMS45.reconstruct
+
+namespace FHTMS46
+open FHTMS37
+
+theorem norm_transfer_both (w : Polynomial ℂ) (p : Pair) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=w.eval x ∧ ev x v p=0)
+    (x v : ℂ) (he : v^2=w.eval x) : ev x v p * ev x (-v) p=0 := by
+  have hn := congrArg (fun P : Polynomial ℂ => P.eval x) (FHTMS42.norm_zero w p s hs h)
+  simp only [Polynomial.eval_sub,Polynomial.eval_pow,Polynomial.eval_mul,Polynomial.eval_zero] at hn
+  unfold ev
+  rw [← he] at hn
+  linear_combination hn
+
+theorem norm_transfer_nonzero (w : Polynomial ℂ) (p : Pair) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=w.eval x ∧ ev x v p=0)
+    (x v : ℂ) (he : v^2=w.eval x) (hn : ev x (-v) p ≠ 0) : ev x v p=0 :=
+  (mul_eq_zero.mp (norm_transfer_both w p s hs h x v he)).resolve_right hn
+
+end FHTMS46
+#print axioms FHTMS46.norm_transfer_both
+#print axioms FHTMS46.norm_transfer_nonzero
+
+namespace FHTMS47
+open Filter Topology FHTMS37 FHTMS39
+
+theorem pole_differential (c d k l w0 : ℂ) (hw : w0≠0) (hl : w0^2= -l)
+    (q b : Pair) (e : ℂ) (hz : stationary (W c d k l) (G d k l) q b e=0) :
+    ∃ a u : ℂ → ℂ, AnalyticAt ℂ a 0 ∧ a 0=0 ∧ MeromorphicAt (fun z => 1/a z) 0 ∧
+      (∀ᶠ z in 𝓝 (0:ℂ), a z≠0 →
+        ∀ n, HasDerivAt (fun t => ev (1/a t) (-u t/(a t)^2) (jet (W c d k l) (G d k l) b n))
+          (ev (1/a z) (-u z/(a z)^2) (jet (W c d k l) (G d k l) b (n+1))) z ∧
+        ev (1/a z) (-u z/(a z)^2) (stationary (W c d k l) (G d k l) q b e)=0) := by
+  obtain ⟨a,u,ha,_,ha0,_,hm,h⟩ := FHTMS36.physical_pole_chart c d k l w0 hw hl
+  refine ⟨a,u,ha,ha0,hm,?_⟩
+  filter_upwards [h] with z hzn
+  intro hn
+  obtain ⟨hd,hv,he⟩ := hzn hn
+  intro n
+  refine ⟨?_,by rw [hz,ev_zero]⟩
+  apply jet_derivative
+  · exact hd
+  · rw [G_eval]; exact hv
+  · rw [W_eval]; exact he
+
+end FHTMS47
+#print axioms FHTMS47.pole_differential
+
+namespace FHTMS48
+open FHTMS37 FHTMS39
+
+theorem stationary_pair_zero (w g : Polynomial ℂ) (q b : Pair) (e : ℂ)
+    (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v≠0 ∧ v^2=w.eval x ∧
+      (ev x v (jet w g b 3)-4*(ev x v q-e)*ev x v (jet w g b 1)-2*ev x v (jet w g q 1)*ev x v b=0) ∧
+      (ev x (-v) (jet w g b 3)-4*(ev x (-v) q-e)*ev x (-v) (jet w g b 1)-2*ev x (-v) (jet w g q 1)*ev x (-v) b=0)) :
+    stationary w g q b e=0 := by
+  apply FHTMS38.pair_zero_of_branches _ s hs
+  intro x hx
+  obtain ⟨v,hv,he,hp,hm⟩ := h x hx
+  have hen : (-v)^2=w.eval x := by rw [neg_sq,he]
+  exact ⟨v,hv,(stationary_eval w g q b e x v he).trans hp,
+    (stationary_eval w g q b e x (-v) hen).trans hm⟩
+
+end FHTMS48
+#print axioms FHTMS48.stationary_pair_zero
