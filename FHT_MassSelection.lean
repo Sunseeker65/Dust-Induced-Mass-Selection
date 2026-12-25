@@ -3156,7 +3156,7 @@ end FHTMS63
 
 namespace FHTMS64
 -- The physical selection follows directly from the three extracted rows.
-theorem physical_three_columns (m l D : ℝ) (hm : 0<m) (hl : 0<l) (hD : D≠0)
+theorem physical_three_columns (m l D : ℝ) (hm : 0 < m) (hl : 0 < l) (hD : D ≠ 0)
     (q : ℕ → ℂ) (b : ℕ → ℕ → ℂ)
     (hA : q 0 = (((m / Real.sqrt l) * (m / Real.sqrt l + 1) : ℝ) : ℂ))
     (hg : q 1=0)
@@ -3244,7 +3244,7 @@ theorem W_degree_bound (c d k l : ℂ) : (W c d k l).natDegree ≤ 4 := by
   have h1 : n ≠ 1 := by omega
   have h2 : n ≠ 2 := by omega
   have h4 : n ≠ 4 := by omega
-  simp [W, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, Polynomial.coeff_X, Polynomial.coeff_C, h0, h1, h2, h4, Ne.symm h0, Ne.symm h1, Ne.symm h2, Ne.symm h4]
+  simp [W, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow, Polynomial.coeff_X, Polynomial.coeff_C, h0, h1, h2, h4]
 
 theorem square_degree_bound (c d k l : ℂ) (P : Polynomial ℂ)
     (h : W c d k l = P^2) : P.natDegree ≤ 2 := by
