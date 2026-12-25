@@ -2320,3 +2320,168 @@ theorem physical_pole_chart (C D K L w0 : ℂ) (hw : w0≠0) (hL : w0^2= -L) :
 
 end FHTMS36
 #print axioms FHTMS36.physical_pole_chart
+
+namespace FHTMS37
+open Polynomial (X C)
+
+abbrev Pair := Polynomial ℂ × Polynomial ℂ
+
+noncomputable def W (c d k l : ℂ) : Polynomial ℂ := C c + C d * X - C k * X^2 - C l * X^4
+noncomputable def G (d k l : ℂ) : Polynomial ℂ := C (d/2) - C k * X - C (2*l)*X^3
+noncomputable def ev (x v : ℂ) (p : Pair) : ℂ := p.1.eval x + v*p.2.eval x
+noncomputable def mul (w : Polynomial ℂ) (p q : Pair) : Pair :=
+  (p.1*q.1+w*(p.2*q.2),p.1*q.2+p.2*q.1)
+noncomputable def diff (w g : Polynomial ℂ) (p : Pair) : Pair :=
+  (w*p.2.derivative+g*p.2,p.1.derivative)
+noncomputable def sc (c : ℂ) (p : Pair) : Pair := (C c*p.1,C c*p.2)
+noncomputable def potential (m : ℂ) : Pair := (C (-m^2)*X^2,C (Complex.I*m))
+
+theorem W_eval (c d k l x : ℂ) : (W c d k l).eval x = FHTMS34.energy c d k l x := by
+  simp only [W,FHTMS34.energy,Polynomial.eval_add,Polynomial.eval_sub,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,Polynomial.eval_pow]
+
+theorem G_eval (d k l x : ℂ) : (G d k l).eval x = FHTMS34.force d k l x := by
+  simp only [G,FHTMS34.force,Polynomial.eval_sub,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_X,Polynomial.eval_pow]
+
+theorem ev_add (x v : ℂ) (p q : Pair) : ev x v (p+q)=ev x v p+ev x v q := by
+  simp only [ev,Prod.fst_add,Prod.snd_add,Polynomial.eval_add]
+  ring
+
+theorem ev_sub (x v : ℂ) (p q : Pair) : ev x v (p-q)=ev x v p-ev x v q := by
+  simp only [ev,Prod.fst_sub,Prod.snd_sub,Polynomial.eval_sub]
+  ring
+
+theorem ev_sc (x v c : ℂ) (p : Pair) : ev x v (sc c p)=c*ev x v p := by
+  simp only [ev,sc,Polynomial.eval_mul,Polynomial.eval_C]
+  ring
+
+theorem ev_const (x v c : ℂ) : ev x v (C c,0)=c := by
+  simp [ev]
+
+theorem ev_zero (x v : ℂ) : ev x v 0=0 := by
+  simp [ev]
+
+theorem ev_mul (x v : ℂ) (w : Polynomial ℂ) (p q : Pair) (h : v^2=w.eval x) :
+    ev x v (mul w p q)=ev x v p*ev x v q := by
+  simp only [ev,mul,Polynomial.eval_add,Polynomial.eval_mul]
+  exact (FHTMS34.pair_product _ _ _ _ _ _ h).symm
+
+theorem ev_potential (x v m : ℂ) : ev x v (potential m) = -m^2*x^2+Complex.I*m*v := by
+  simp only [ev,potential,Polynomial.eval_mul,Polynomial.eval_C,Polynomial.eval_pow,Polynomial.eval_X]
+  ring
+
+theorem ev_diff {a v : ℂ → ℂ} {t : ℂ} (w g : Polynomial ℂ) (p : Pair)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (g.eval (a t)) t)
+    (he : (v t)^2=w.eval (a t)) :
+    HasDerivAt (fun s => ev (a s) (v s) p) (ev (a t) (v t) (diff w g p)) t := by
+  have h := FHTMS34.pair_derivative (w.eval (a t)) (g.eval (a t))
+    (p.1.derivative.eval (a t)) (p.2.derivative.eval (a t)) ha hv
+    (Polynomial.hasDerivAt p.1 (a t)) (Polynomial.hasDerivAt p.2 (a t)) he
+  apply h.congr_deriv
+  simp only [ev,diff,Polynomial.eval_add,Polynomial.eval_mul]
+  ring
+
+end FHTMS37
+#print axioms FHTMS37.W_eval
+#print axioms FHTMS37.G_eval
+#print axioms FHTMS37.ev_add
+#print axioms FHTMS37.ev_sub
+#print axioms FHTMS37.ev_sc
+#print axioms FHTMS37.ev_const
+#print axioms FHTMS37.ev_zero
+#print axioms FHTMS37.ev_mul
+#print axioms FHTMS37.ev_potential
+#print axioms FHTMS37.ev_diff
+
+namespace FHTMS38
+open FHTMS37
+
+theorem pair_zero_of_branches (p : Pair) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v≠0 ∧ ev x v p=0 ∧ ev x (-v) p=0) : p=0 := by
+  have hz (x : ℂ) (hx : x ∈ s) : p.1.eval x=0 ∧ p.2.eval x=0 := by
+    obtain ⟨v,hv,hp,hm⟩ := h x hx
+    apply FHTMS34.pair_separation v _ _ hv hp
+    simpa only [ev,neg_mul,sub_eq_add_neg] using hm
+  have h1 : p.1=0 := Polynomial.eq_zero_of_infinite_isRoot _ (Set.Infinite.mono (fun x hx => (hz x hx).1) hs)
+  have h2 : p.2=0 := Polynomial.eq_zero_of_infinite_isRoot _ (Set.Infinite.mono (fun x hx => (hz x hx).2) hs)
+  exact Prod.ext h1 h2
+
+theorem transfer_zero (p : Pair) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v≠0 ∧ ev x v p=0 ∧ ev x (-v) p=0) (x v : ℂ) : ev x v p=0 := by
+  rw [pair_zero_of_branches p s hs h,ev_zero]
+
+theorem transfer_eq (p q : Pair) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v≠0 ∧ ev x v p=ev x v q ∧ ev x (-v) p=ev x (-v) q)
+    (x v : ℂ) : ev x v p=ev x v q := by
+  apply sub_eq_zero.mp
+  rw [← ev_sub]
+  apply transfer_zero (p-q) s hs
+  intro y hy
+  obtain ⟨u,hu,hp,hm⟩ := h y hy
+  exact ⟨u,hu,by rw [ev_sub,hp,sub_self],by rw [ev_sub,hm,sub_self]⟩
+
+end FHTMS38
+#print axioms FHTMS38.pair_zero_of_branches
+#print axioms FHTMS38.transfer_zero
+#print axioms FHTMS38.transfer_eq
+
+namespace FHTMS39
+open FHTMS37
+
+noncomputable def jet (w g : Polynomial ℂ) (p : Pair) : ℕ → Pair
+  | 0 => p
+  | n+1 => diff w g (jet w g p n)
+
+noncomputable def stationary (w g : Polynomial ℂ) (q b : Pair) (e : ℂ) : Pair :=
+  jet w g b 3 - sc 4 (mul w (q-(Polynomial.C e,0)) (jet w g b 1)) -
+    sc 2 (mul w (jet w g q 1) b)
+
+theorem jet_derivative {a v : ℂ → ℂ} {t : ℂ} (w g : Polynomial ℂ) (p : Pair) (n : ℕ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (g.eval (a t)) t)
+    (he : (v t)^2=w.eval (a t)) :
+    HasDerivAt (fun s => ev (a s) (v s) (jet w g p n))
+      (ev (a t) (v t) (jet w g p (n+1))) t := by
+  exact ev_diff w g (jet w g p n) ha hv he
+
+theorem stationary_eval (w g : Polynomial ℂ) (q b : Pair) (e x v : ℂ) (h : v^2=w.eval x) :
+    ev x v (stationary w g q b e)=ev x v (jet w g b 3)-
+      4*(ev x v q-e)*ev x v (jet w g b 1)-2*ev x v (jet w g q 1)*ev x v b := by
+  simp only [stationary,ev_sub,ev_sc,ev_mul _ _ _ _ _ h,ev_const]
+  ring
+
+theorem stationary_transfer (w g : Polynomial ℂ) (q b : Pair) (e : ℂ)
+    (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v≠0 ∧ v^2=w.eval x ∧
+      ev x v (stationary w g q b e)=0 ∧ ev x (-v) (stationary w g q b e)=0)
+    (x v : ℂ) (he : v^2=w.eval x) :
+    ev x v (jet w g b 3)-4*(ev x v q-e)*ev x v (jet w g b 1)-
+      2*ev x v (jet w g q 1)*ev x v b=0 := by
+  rw [← stationary_eval w g q b e x v he]
+  apply FHTMS38.transfer_zero _ s hs
+  intro y hy
+  obtain ⟨u,hu,_,hp,hm⟩ := h y hy
+  exact ⟨u,hu,hp,hm⟩
+
+end FHTMS39
+#print axioms FHTMS39.jet_derivative
+#print axioms FHTMS39.stationary_eval
+#print axioms FHTMS39.stationary_transfer
+
+namespace FHTMS40
+open Filter Topology FHTMS37 FHTMS39
+
+theorem pole_stationary_transfer (c d k l w0 : ℂ) (hw : w0≠0) (hl : w0^2= -l)
+    (q b : Pair) (e : ℂ) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v≠0 ∧
+      ev x v (stationary (W c d k l) (G d k l) q b e)=0 ∧
+      ev x (-v) (stationary (W c d k l) (G d k l) q b e)=0) :
+    ∃ a u : ℂ → ℂ, AnalyticAt ℂ a 0 ∧ a 0=0 ∧
+      MeromorphicAt (fun z => 1/a z) 0 ∧
+      (∀ᶠ z in 𝓝 (0:ℂ), a z≠0 →
+        ev (1/a z) (-u z/(a z)^2) (stationary (W c d k l) (G d k l) q b e)=0) := by
+  obtain ⟨a,u,ha,_,ha0,_,hm,_⟩ := FHTMS36.physical_pole_chart c d k l w0 hw hl
+  refine ⟨a,u,ha,ha0,hm,Filter.Eventually.of_forall ?_⟩
+  intro z _
+  exact FHTMS38.transfer_zero _ s hs h _ _
+
+end FHTMS40
+#print axioms FHTMS40.pole_stationary_transfer
