@@ -2491,3 +2491,150 @@ theorem pole_stationary_transfer (c d k l w0 : ℂ) (hw : w0≠0) (hl : w0^2= -l
 
 end FHTMS40
 #print axioms FHTMS40.pole_stationary_transfer
+
+namespace FHTMS41
+open FHTMS37 FHTMS39
+open Polynomial (C)
+
+noncomputable def conv (w : Polynomial ℂ) (p q : ℕ → Pair) (n : ℕ) : Pair :=
+  ∑ i ∈ Finset.range (n+1), mul w (p i) (q (n-i))
+
+ theorem ev_sum (x v : ℂ) (f : ℕ → Pair) (n : ℕ) :
+    ev x v (∑ i ∈ Finset.range n, f i) = ∑ i ∈ Finset.range n, ev x v (f i) := by
+  induction n with
+  | zero => simp only [Finset.range_zero, Finset.sum_empty, ev_zero]
+  | succ n ih => rw [Finset.sum_range_succ, Finset.sum_range_succ, ev_add, ih]
+
+ theorem ev_conv (w : Polynomial ℂ) (p q : ℕ → Pair) (n : ℕ) (x v : ℂ)
+    (he : v^2=w.eval x) :
+    ev x v (conv w p q n)=∑ i ∈ Finset.range (n+1), ev x v (p i)*ev x v (q (n-i)) := by
+  unfold conv
+  rw [ev_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  exact ev_mul x v w _ _ he
+
+noncomputable def next (w g : Polynomial ℂ) (q : Pair) (S : Polynomial ℂ)
+    (p : ℕ → Pair) (n : ℕ) : Pair :=
+  sc (1/8) ((C (S.coeff (n+1)),0) -
+    sc 4 (∑ i ∈ Finset.range n, mul w (p (i+1)) (p (n-i))) -
+    sc 2 (conv w p (fun i => jet w g (p i) 2) n) +
+    conv w (fun i => jet w g (p i) 1) (fun i => jet w g (p i) 1) n +
+    sc 4 (mul w q (conv w p p n)))
+
+set_option maxHeartbeats 2000000 in
+ theorem next_eval (w g : Polynomial ℂ) (q : Pair) (S B J H : Polynomial ℂ)
+    (p : ℕ → Pair) (n : ℕ) (x v : ℂ) (he : v^2=w.eval x)
+    (hb : ∀ i ≤ n, ev x v (p i)=B.coeff i)
+    (hj : ∀ i ≤ n, ev x v (jet w g (p i) 1)=J.coeff i)
+    (hh : ∀ i ≤ n, ev x v (jet w g (p i) 2)=H.coeff i)
+    (h0 : B.coeff 0=1)
+    (hi : C 4*(B*B)+Polynomial.X*(C 2*(B*H)-J*J-C (4*ev x v q)*(B*B))=S) :
+    ev x v (next w g q S p n)=B.coeff (n+1) := by
+  have hc (f f' : ℕ → Pair) (P Q : Polynomial ℂ)
+      (hf : ∀ i ≤ n, ev x v (f i)=P.coeff i)
+      (hf' : ∀ i ≤ n, ev x v (f' i)=Q.coeff i) :
+      ev x v (conv w f f' n)=(P*Q).coeff n := by
+    rw [ev_conv w f f' n x v he, Polynomial.coeff_mul,
+      Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [hf i (by have := Finset.mem_range.mp hi; omega), hf' (n-i) (by omega)]
+  have hs : ev x v (∑ i ∈ Finset.range n, mul w (p (i+1)) (p (n-i))) =
+      ∑ i ∈ Finset.range n, B.coeff (i+1)*B.coeff (n-i) := by
+    rw [ev_sum]
+    apply Finset.sum_congr rfl
+    intro i hi
+    rw [ev_mul x v w _ _ he, hb (i+1) (by have := Finset.mem_range.mp hi; omega), hb (n-i) (by omega)]
+  simp only [next,ev_sc,ev_add,ev_sub,ev_const,ev_mul _ _ _ _ _ he]
+  rw [hs, hc p _ B H hb hh, hc _ _ J J hj hj, hc p p B B hb hb]
+  have h := FHTMS28.next_from_integral (ev x v q) B J H S h0 hi n
+  linear_combination -h/8
+
+end FHTMS41
+#print axioms FHTMS41.ev_sum
+#print axioms FHTMS41.ev_conv
+#print axioms FHTMS41.next_eval
+
+namespace FHTMS42
+open FHTMS37
+
+-- A single infinite branch already forces a polynomial norm identity.
+ theorem norm_zero (w : Polynomial ℂ) (p : Pair) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=w.eval x ∧ ev x v p=0) :
+    p.1^2-w*p.2^2=0 := by
+  apply Polynomial.eq_zero_of_infinite_isRoot _
+  apply Set.Infinite.mono _ hs
+  intro x hx
+  obtain ⟨v,hv,hz⟩ := h x hx
+  change (p.1^2-w*p.2^2).eval x=0
+  simp only [Polynomial.eval_sub,Polynomial.eval_pow,Polynomial.eval_mul]
+  unfold ev at hz
+  rw [← hv]
+  have ha : p.1.eval x = -v*p.2.eval x := by linear_combination hz
+  rw [ha]
+  ring
+
+ theorem norm_identity_transfer (w : Polynomial ℂ) (p : Pair) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=w.eval x ∧ ev x v p=0)
+    (rigid : ∀ A B : Polynomial ℂ, A^2=w*B^2 → A=0 ∧ B=0) : p=0 := by
+  obtain ⟨ha,hb⟩ := rigid p.1 p.2 (sub_eq_zero.mp (norm_zero w p s hs h))
+  exact Prod.ext ha hb
+
+-- The dust term rules out a square of a quadratic with vanishing cubic term.
+ theorem quadratic_square_obstruction (a b c d : ℂ) (ha : a≠0) (hd : d≠0)
+    (h3 : 2*a*b=0) (h1 : 2*b*c=d) : False := by
+  have hb : b=0 := (mul_eq_zero.mp h3).resolve_left (mul_ne_zero (by norm_num) ha)
+  apply hd
+  rw [← h1,hb,mul_zero,zero_mul]
+
+end FHTMS42
+#print axioms FHTMS42.norm_zero
+#print axioms FHTMS42.norm_identity_transfer
+#print axioms FHTMS42.quadratic_square_obstruction
+
+namespace FHTMS43
+open FHTMS37 FHTMS39
+
+ theorem jet_actual {a v : ℂ → ℂ} (w g : Polynomial ℂ) (p : Pair)
+    (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (g.eval (a t)) t)
+    (he : ∀ t, (v t)^2=w.eval (a t)) (n : ℕ) :
+    deriv (fun t => ev (a t) (v t) (jet w g p n)) =
+      fun t => ev (a t) (v t) (jet w g p (n+1)) := by
+  funext t
+  exact (jet_derivative w g p n (ha t) (hv t) (he t)).deriv
+
+ theorem stationary_actual {a v : ℂ → ℂ} (w g : Polynomial ℂ) (q b : Pair) (e : ℂ)
+    (ha : ∀ t, HasDerivAt a (v t) t)
+    (hv : ∀ t, HasDerivAt v (g.eval (a t)) t)
+    (he : ∀ t, (v t)^2=w.eval (a t))
+    (hz : stationary w g q b e=0) (t : ℂ) :
+    deriv (deriv (deriv (fun s => ev (a s) (v s) b))) t -
+      4*(ev (a t) (v t) q-e)*deriv (fun s => ev (a s) (v s) b) t -
+      2*deriv (fun s => ev (a s) (v s) q) t*ev (a t) (v t) b=0 := by
+  have h0 := jet_actual w g b ha hv he 0
+  have h1 := jet_actual w g b ha hv he 1
+  have h2 := jet_actual w g b ha hv he 2
+  have hq := jet_actual w g q ha hv he 0
+  change deriv (fun s => ev (a s) (v s) b) = _ at h0
+  change deriv (fun s => ev (a s) (v s) q) = _ at hq
+  rw [h0,h1,h2,hq,← stationary_eval w g q b e _ _ (he t),hz,ev_zero]
+
+end FHTMS43
+#print axioms FHTMS43.jet_actual
+#print axioms FHTMS43.stationary_actual
+
+namespace FHTMS44
+
+ theorem scaled_selection (m l δ : ℝ) (hm : 0<m) (hl : 0<l) (hd : δ≠0)
+    (q : ℕ → ℂ) (hA : q 0 = (((m/Real.sqrt l)*(m/Real.sqrt l+1) : ℝ):ℂ))
+    (hg : q 1=0)
+    (hv : q 3=Complex.I*((δ*(m/Real.sqrt l)*(m/Real.sqrt l-1)/4 : ℝ):ℂ))
+    (S : FHTMS24.LaurentRows q) : m=Real.sqrt l := by
+  have hs := Real.sqrt_pos.2 hl
+  have hr := FHTMS30.selection_from_rows (m/Real.sqrt l) δ (div_pos hm hs) hd q hA hg hv S
+  exact ((div_eq_iff (ne_of_gt hs)).mp hr).trans (one_mul _)
+
+end FHTMS44
+#print axioms FHTMS44.scaled_selection
