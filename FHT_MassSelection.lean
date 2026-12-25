@@ -2182,7 +2182,6 @@ theorem physical_velocity_derivative {b w : ℂ → ℂ} {z : ℂ} (C D K L : �
   calc
     _ = 2*(w z)^2/(b z)^3-(2*C*(b z)^3+3*D/2*(b z)^2-K*b z)/(b z)^2 := by
       field_simp [hn]
-      all_goals ring
     _ = _ := physical_acceleration (b z) (w z) C D K L hn he
 
 -- A reciprocal chart produces an actual physical solution wherever regular.
@@ -2222,3 +2221,97 @@ theorem chart_potential (b : ℂ → ℂ) (z m : ℂ) (hb : AnalyticAt ℂ b z) 
 
 end FHTMS33
 #print axioms FHTMS33.chart_potential
+
+namespace FHTMS34
+
+-- Reduction of differential polynomials on the background curve.
+def energy (C D K L x : ℂ) : ℂ := C+D*x-K*x^2-L*x^4
+
+def force (D K L x : ℂ) : ℂ := D/2-K*x-2*L*x^3
+
+theorem energy_derivative (C D K L x : ℂ) :
+    HasDerivAt (energy C D K L) (2*force D K L x) x := by
+  unfold energy force
+  have h := (((hasDerivAt_const x C).add ((hasDerivAt_id x).const_mul D)).sub
+    (((hasDerivAt_id x).pow 2).const_mul K)).sub (((hasDerivAt_id x).pow 4).const_mul L)
+  exact h.congr_deriv (by ring)
+
+theorem pair_product (F v A B P Q : ℂ) (h : v^2=F) :
+    (A+v*B)*(P+v*Q) = (A*P+F*B*Q)+v*(A*Q+B*P) := by
+  linear_combination B*Q*h
+
+theorem pair_square (F v A B : ℂ) (h : v^2=F) :
+    (A+v*B)^2=A^2+F*B^2+v*(2*A*B) := by
+  linear_combination B^2*h
+
+theorem pair_separation (v A B : ℂ) (hv : v≠0)
+    (hp : A+v*B=0) (hm : A-v*B=0) : A=0 ∧ B=0 := by
+  have ha : A=0 := by linear_combination (1/2 : ℂ)*hp + (1/2 : ℂ)*hm
+  have hb : v*B=0 := by linear_combination (1/2 : ℂ)*hp - (1/2 : ℂ)*hm
+  exact ⟨ha,(mul_eq_zero.mp hb).resolve_left hv⟩
+
+theorem pair_derivative {a v A B : ℂ → ℂ} {t : ℂ} (F G da db : ℂ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v G t)
+    (hA : HasDerivAt A da (a t)) (hB : HasDerivAt B db (a t))
+    (he : (v t)^2=F) :
+    HasDerivAt (fun s => A (a s)+v s*B (a s))
+      (G*B (a t)+F*db+v t*da) t := by
+  apply ((hA.comp t ha).add (hv.mul (hB.comp t ha))).congr_deriv
+  linear_combination db*he
+
+end FHTMS34
+#print axioms FHTMS34.energy_derivative
+#print axioms FHTMS34.pair_product
+#print axioms FHTMS34.pair_square
+#print axioms FHTMS34.pair_separation
+#print axioms FHTMS34.pair_derivative
+
+namespace FHTMS35
+open FHTMS34
+
+-- The scalar potential and its first two derivatives in reduced form.
+theorem potential_derivative {a v : ℂ → ℂ} {t : ℂ} (m G : ℂ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v G t) :
+    HasDerivAt (fun s => -m^2*(a s)^2+Complex.I*m*v s)
+      (-2*m^2*a t*v t+Complex.I*m*G) t := by
+  apply (((ha.pow 2).const_mul (-m^2)).add (hv.const_mul (Complex.I*m))).congr_deriv
+  ring
+
+theorem force_derivative {a v : ℂ → ℂ} {t : ℂ} (D K L : ℂ)
+    (ha : HasDerivAt a (v t) t) :
+    HasDerivAt (fun s => force D K L (a s)) ((-K-6*L*(a t)^2)*v t) t := by
+  unfold force
+  apply (((hasDerivAt_const t (D/2)).sub (ha.const_mul K)).sub ((ha.pow 3).const_mul (2*L))).congr_deriv
+  ring
+
+theorem potential_second {a v : ℂ → ℂ} {t : ℂ} (C D K L m : ℂ)
+    (ha : HasDerivAt a (v t) t) (hv : HasDerivAt v (force D K L (a t)) t)
+    (he : (v t)^2=energy C D K L (a t)) :
+    HasDerivAt (fun s => -2*m^2*a s*v s+Complex.I*m*force D K L (a s))
+      (-2*m^2*(energy C D K L (a t)+a t*force D K L (a t))+
+        Complex.I*m*(-K-6*L*(a t)^2)*v t) t := by
+  apply (((ha.const_mul (-2*m^2)).mul hv).add
+    ((force_derivative D K L ha).const_mul (Complex.I*m))).congr_deriv
+  linear_combination (-2*m^2)*he
+
+end FHTMS35
+#print axioms FHTMS35.potential_derivative
+#print axioms FHTMS35.force_derivative
+#print axioms FHTMS35.potential_second
+
+namespace FHTMS36
+open Filter Topology
+
+-- Direct construction of the physical meromorphic chart at a reciprocal zero.
+theorem physical_pole_chart (C D K L w0 : ℂ) (hw : w0≠0) (hL : w0^2= -L) :
+    ∃ b w : ℂ → ℂ, AnalyticAt ℂ b 0 ∧ AnalyticAt ℂ w 0 ∧ b 0=0 ∧ w 0=w0 ∧
+      MeromorphicAt (fun t => 1/b t) 0 ∧
+      (∀ᶠ z in 𝓝 (0:ℂ), b z≠0 →
+        HasDerivAt (fun t => 1/b t) (-w z/(b z)^2) z ∧
+        HasDerivAt (fun t => -w t/(b t)^2) (D/2-K*(1/b z)-2*L*(1/b z)^3) z ∧
+        (-w z/(b z)^2)^2=C+D*(1/b z)-K*(1/b z)^2-L*(1/b z)^4) := by
+  obtain ⟨b,w,hb,ha,hb0,hw0,h⟩ := FHTMS16.reciprocal_crossing C D K L w0 hw hL
+  exact ⟨b,w,hb,ha,hb0,hw0,FHTMS14.reciprocal_meromorphic b 0 hb,FHTMS32.chart_physical C D K L h⟩
+
+end FHTMS36
+#print axioms FHTMS36.physical_pole_chart
