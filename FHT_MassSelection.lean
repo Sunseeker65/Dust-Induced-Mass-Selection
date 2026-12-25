@@ -3011,12 +3011,14 @@ theorem polynomial_row_selection (r D : ℝ) (hr : 0<r) (hD : D≠0)
   · simp [h0]
   · change (b 0).coeff 1 = 0
     rw [h0]
-    change (Polynomial.monomial 0 (1 : ℂ)).coeff 1 = 0
-    simp only [Polynomial.coeff_monomial] <;> first | rfl | (split <;> simp_all)
+    have hc : Polynomial.C (1 : ℂ) = 1 := Polynomial.C_1
+    rw [hc]
+    first | exact Polynomial.coeff_one_ne_zero (by decide) | (simp [Polynomial.coeff_one]; done) | (rw [Polynomial.coeff_one]; norm_num)
   · change (b 0).coeff 3 = 0
     rw [h0]
-    change (Polynomial.monomial 0 (1 : ℂ)).coeff 3 = 0
-    simp only [Polynomial.coeff_monomial] <;> first | rfl | (split <;> simp_all)
+    have hc : Polynomial.C (1 : ℂ) = 1 := Polynomial.C_1
+    rw [hc]
+    first | exact Polynomial.coeff_one_ne_zero (by decide) | (simp [Polynomial.coeff_one]; done) | (rw [Polynomial.coeff_one]; norm_num)
   · obtain ⟨N,hN,hz⟩ := ht
     exact ⟨N,hN,by simp [hz],by simp [hz]⟩
   · intro j s hs
@@ -3162,7 +3164,7 @@ namespace FHTMS64
 -- The physical selection follows directly from the three extracted rows.
 theorem physical_three_columns (m l D : ℝ) (hm : 0<m) (hl : 0<l) (hD : D≠0)
     (q : ℕ → ℂ) (b : ℕ → ℕ → ℂ)
-    (hA : q 0 = (((m/Real.sqrt l)*(m/Real.sqrt l+1):ℝ):ℂ))
+    (hA : q 0 = (((m/Real.sqrt l)*(m/Real.sqrt l+1):ℝ):ℂ)
     (hg : q 1=0)
     (hv : q 3=Complex.I*((-D*(m/Real.sqrt l)*(m/Real.sqrt l-1)/4:ℝ):ℂ))
     (h0 : b 0 0=1) (h1 : b 0 1=0) (h3 : b 0 3=0)
@@ -3173,6 +3175,66 @@ theorem physical_three_columns (m l D : ℝ) (hm : 0<m) (hl : 0<l) (hD : D≠0)
   have hs := Real.sqrt_pos.2 hl
   have hr := FHTMS52.three_column_selection (m/Real.sqrt l) D (div_pos hm hs) hD
     q b hA hg hv h0 h1 h3 ht h
-  simpa only [one_mul] using (div_eq_iff (ne_of_gt hs)).mp hr
+  calc
+    m = 1 * Real.sqrt l := (div_eq_iff (ne_of_gt hs)).mp hr
+    _ = Real.sqrt l := one_mul _
 end FHTMS64
 #print axioms FHTMS64.physical_three_columns
+
+
+namespace FHTMS65
+open FHTMS37
+-- Extract the Bezout factors using the Euclidean algorithm, rather than assuming them.
+theorem bezout_factors (p : Pair) (hp : p ≠ 0) :
+    ∃ H A B U V : Polynomial ℂ, H ≠ 0 ∧ p.1=H*A ∧ p.2=H*B ∧ U*A+V*B=1 := by
+  let H := EuclideanDomain.gcd p.1 p.2
+  have hleft : H ∣ p.1 := EuclideanDomain.gcd_dvd_left _ _
+  have hright : H ∣ p.2 := EuclideanDomain.gcd_dvd_right _ _
+  have hH : H ≠ 0 := by
+    intro hz
+    apply hp
+    apply Prod.ext
+    · simpa [hz] using hleft
+    · simpa [hz] using hright
+  obtain ⟨A,hA⟩ := hleft
+  obtain ⟨B,hB⟩ := hright
+  let U := EuclideanDomain.gcdA p.1 p.2
+  let V := EuclideanDomain.gcdB p.1 p.2
+  have hb : H = p.1*U+p.2*V := EuclideanDomain.gcd_eq_gcd_ab _ _
+  rw [hA,hB] at hb
+  have hz : H*(U*A+V*B-1)=0 := by linear_combination -hb
+  exact ⟨H,A,B,U,V,hH,hA,hB,sub_eq_zero.mp ((mul_eq_zero.mp hz).resolve_left hH)⟩
+
+theorem unconditional_single_branch (w : Polynomial ℂ) (p : Pair) (s : Set ℂ)
+    (hs : s.Infinite) (h : ∀ x ∈ s, ∃ v : ℂ, v^2=w.eval x ∧ ev x v p=0)
+    (hn : ∀ P : Polynomial ℂ, w≠P^2) : p=0 := by
+  exact FHTMS62.single_branch_transfer w p s hs h hn (bezout_factors p)
+end FHTMS65
+#print axioms FHTMS65.bezout_factors
+#print axioms FHTMS65.unconditional_single_branch
+
+namespace FHTMS66
+open FHTMS37 FHTMS39
+-- The stationary identity transfers from one branch to every regular complex fiber.
+theorem stationary_single_branch (w g : Polynomial ℂ) (q b : Pair) (e : ℂ)
+    (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=w.eval x ∧ ev x v (stationary w g q b e)=0)
+    (hn : ∀ P : Polynomial ℂ, w≠P^2) (x v : ℂ) (he : v^2=w.eval x) :
+    ev x v (jet w g b 3)-4*(ev x v q-e)*ev x v (jet w g b 1)-
+      2*ev x v (jet w g q 1)*ev x v b=0 := by
+  rw [← stationary_eval w g q b e x v he,
+    FHTMS65.unconditional_single_branch w _ s hs h hn,ev_zero]
+end FHTMS66
+#print axioms FHTMS66.stationary_single_branch
+
+namespace FHTMS67
+open FHTMS37 FHTMS39
+-- A zero stationary pair implies all differentiated stationary identities.
+theorem stationary_all_orders (w g : Polynomial ℂ) (q b : Pair) (e : ℂ)
+    (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=w.eval x ∧ ev x v (stationary w g q b e)=0)
+    (hn : ∀ P : Polynomial ℂ, w≠P^2) (x v : ℂ) (n : ℕ) :
+    ev x v (jet w g (stationary w g q b e) n)=0 := by
+  rw [FHTMS65.unconditional_single_branch w _ s hs h hn,FHTMS63.zero_jet,ev_zero]
+end FHTMS67
+#print axioms FHTMS67.stationary_all_orders
