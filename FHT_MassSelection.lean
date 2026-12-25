@@ -3292,3 +3292,85 @@ theorem shifted_product (p q : ℂ) (A B : Polynomial ℂ) :
   ring
 end FHTMS71
 #print axioms FHTMS71.shifted_product
+
+namespace FHTMS72
+open Polynomial (C X)
+open FHTMS37
+
+-- Explicit coefficient extraction from a quadratic square.
+theorem quadratic_square (u v w : ℂ) :
+    (C w+C v*X+C u*X^2)^2 =
+      C (w^2)+C (2*v*w)*X+C (v^2+2*u*w)*X^2+
+        C (2*u*v)*X^3+C (u^2)*X^4 := by
+  simp only [Polynomial.C_add, Polynomial.C_mul, Polynomial.C_pow]
+  norm_num <;> ring
+
+theorem W_nonsquare (c d k l : ℂ) (hd : d ≠ 0) (hl : l ≠ 0)
+    (P : Polynomial ℂ) : W c d k l ≠ P^2 := by
+  intro h
+  have hp := FHTMS69.quadratic_representation P (FHTMS68.square_degree_bound c d k l P h)
+  have hh : W c d k l = (C (P.coeff 0)+C (P.coeff 1)*X+C (P.coeff 2)*X^2)^2 := by
+    rw [← hp]; exact h
+  rw [quadratic_square] at hh
+  have h4 := congrArg (fun Q : Polynomial ℂ => Q.coeff 4) hh
+  have h3 := congrArg (fun Q : Polynomial ℂ => Q.coeff 3) hh
+  have h1 := congrArg (fun Q : Polynomial ℂ => Q.coeff 1) hh
+  simp [W, Polynomial.coeff_C_mul, Polynomial.coeff_X_pow] at h4 h3 h1
+  exact FHTMS57.quartic_square_impossible (P.coeff 2) (P.coeff 1) (P.coeff 0) d l hl hd h4.symm h3.symm h1.symm
+end FHTMS72
+#print axioms FHTMS72.quadratic_square
+#print axioms FHTMS72.W_nonsquare
+
+namespace FHTMS73
+open FHTMS37 FHTMS39
+
+theorem physical_branch_zero (c d k l : ℂ) (hd : d ≠ 0) (hl : l ≠ 0)
+    (p : Pair) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=(W c d k l).eval x ∧ ev x v p=0) : p=0 :=
+  FHTMS65.unconditional_single_branch _ p s hs h (FHTMS72.W_nonsquare c d k l hd hl)
+
+theorem physical_stationary_zero (c d k l : ℂ) (hd : d ≠ 0) (hl : l ≠ 0)
+    (q b : Pair) (e : ℂ) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=(W c d k l).eval x ∧
+      ev x v (stationary (W c d k l) (G d k l) q b e)=0) :
+    stationary (W c d k l) (G d k l) q b e=0 :=
+  physical_branch_zero c d k l hd hl _ s hs h
+end FHTMS73
+#print axioms FHTMS73.physical_branch_zero
+#print axioms FHTMS73.physical_stationary_zero
+
+namespace FHTMS74
+open Filter Topology FHTMS37 FHTMS39
+
+theorem single_branch_pole (c d k l w0 : ℂ) (hd : d ≠ 0) (hl : l ≠ 0)
+    (hw : w0 ≠ 0) (hw2 : w0^2= -l)
+    (q b : Pair) (e : ℂ) (s : Set ℂ) (hs : s.Infinite)
+    (h : ∀ x ∈ s, ∃ v : ℂ, v^2=(W c d k l).eval x ∧
+      ev x v (stationary (W c d k l) (G d k l) q b e)=0) :
+    ∃ a u : ℂ → ℂ, AnalyticAt ℂ a 0 ∧ a 0=0 ∧ MeromorphicAt (fun z => 1/a z) 0 ∧
+      (∀ᶠ z in 𝓝 (0:ℂ), a z≠0 →
+        ∀ n, HasDerivAt (fun t => ev (1/a t) (-u t/(a t)^2) (jet (W c d k l) (G d k l) b n))
+          (ev (1/a z) (-u z/(a z)^2) (jet (W c d k l) (G d k l) b (n+1))) z ∧
+        ev (1/a z) (-u z/(a z)^2) (stationary (W c d k l) (G d k l) q b e)=0) :=
+  FHTMS47.pole_differential c d k l w0 hw hw2 q b e
+    (FHTMS73.physical_stationary_zero c d k l hd hl q b e s hs h)
+end FHTMS74
+#print axioms FHTMS74.single_branch_pole
+
+namespace FHTMS75
+open FHTMS55
+
+-- Exact polynomial version of the normalized stationary recurrence.
+theorem normalized_stationary (p : ℂ) (q b : Polynomial ℂ) :
+    E (p+2) (E (p+1) (E p b)) -
+      Polynomial.C 4 * q * E p b - Polynomial.C 2 * E 2 q * b =
+    E (p+2) (E (p+1) (E p b)) -
+      Polynomial.C 4 * E (p+2) (q*b) + Polynomial.C 2 * E 2 q * b := by
+  have h := FHTMS71.shifted_product 2 p q b
+  rw [add_comm (2 : ℂ) p] at h
+  rw [h]
+  have hc : Polynomial.C (4 : ℂ) = 2 * Polynomial.C (2 : ℂ) := by norm_num
+  rw [hc]
+  ring
+end FHTMS75
+#print axioms FHTMS75.normalized_stationary
